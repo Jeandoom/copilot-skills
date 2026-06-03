@@ -1,2 +1,15 @@
 # CodeGraph local index data
 .codegraph/
+
+# MCP server config (contains sensitive tokens)
+.mcp.json
+
+# Skill configs with sensitive data (tokens, credentials)
+skills/**/config.json
+skills/**/env-config.json
+skills/**/.env
+skills/**/credentials.json
+
+# Legacy paths (keep for reference)
+.claude/skills/jihulab/config.json
+.claude/skills/jihulab/env-config.json
