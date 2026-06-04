@@ -48,7 +48,8 @@ digraph input_type {
 
 **同时确认**：
 - 参考专利目录（如已有专利文档，保持术语和风格一致）
-- Word 模板路径（默认 `patent/模板/` 下第一个 `.docx` 文件）
+- Word 模板路径（默认使用本 skill 自带的 `模板/` 目录下第一个 `.docx` 文件）
+- 专利文档格式规范见本 skill 自带的 `专利文档格式.md`
 
 ### 阶段 2：代码阅读与对比
 
@@ -137,13 +138,15 @@ digraph input_type {
 生成 Markdown 文件后，自动调用转换工具生成 Word 文档：
 
 ```bash
-python -X utf8 tools/md2docx.py <input.md> [-t template.docx] [-o output.docx]
+python -X utf8 <skill-dir>/tools/md2docx.py <input.md> [-t template.docx] [-o output.docx]
 ```
 
+其中 `<skill-dir>` 是本 skill 的安装路径（即本 SKILL.md 所在目录）。
+
 **前提**：
-- `tools/md2docx.py` 脚本存在
+- `<skill-dir>/tools/md2docx.py` 脚本已随 skill 一起安装
 - `python-docx` 已安装（`pip install python-docx`）
-- Word 模板文件存在
+- Word 模板文件在 `<skill-dir>/模板/` 目录下
 
 **如果转换失败**：告知用户 Markdown 文件已生成，手动转换命令为上述命令。
 
@@ -156,3 +159,17 @@ python -X utf8 tools/md2docx.py <input.md> [-t template.docx] [-o output.docx]
 3. **不要把所有差异都写成创新**：重构、重命名、性能微调等不属于专利创新点。
 4. **实例要完整**：至少展示 2-3 轮对话的完整交互流程，不要只写一轮。
 5. **术语一致性**：与参考专利文档保持术语一致（如"Agent"不混用"智能体"）。
+
+---
+
+## 自带文件
+
+本 skill 目录包含以下文件，安装后即可直接使用：
+
+| 文件 | 用途 |
+|---|---|
+| `tools/md2docx.py` | Markdown → Word 转换脚本 |
+| `模板/*.docx` | Word 文档模板（用于生成规范的专利文档） |
+| `专利文档格式.md` | 专利文档格式规范参考 |
+
+使用前请确保已安装依赖：`pip install python-docx`
