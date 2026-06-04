@@ -9,6 +9,7 @@ copilot-skills/
 ├── skills/                 # Skill 源目录（版本控制主体）
 │   ├── jihulab/           # Jihulab (GitLab) 代码查询 skill
 │   ├── patent/            # 专利文档生成 skill
+│   ├── skills-collect/    # Skill 集成与更新工具
 │   └── bug-fixer/         # Bug 定位/分析/评估/修复套件
 │       ├── localizer/     #   子 skill：bug 定位
 │       ├── analyzer/      #   子 skill：bug 分析
@@ -75,6 +76,7 @@ python scripts/install.py patent --link
 | **patent** | "写专利"、"专利文档"、"对比代码生成专利" |
 | **jihulab** | "查看 jihulab 上的代码"、"查看提交记录" |
 | **bug-fixer** | "帮我定位这个 bug"、"分析这个异常" |
+| **skills-collect** | "集成 skill"、"更新 skill"、"skill 同步" |
 
 ## 开发者指南
 
@@ -158,6 +160,7 @@ description: <一句话描述，用于触发匹配>
 |---|---|---|
 | [jihulab](skills/jihulab/) | Jihulab (GitLab) 代码查询与变更记录 | 已就绪 |
 | [patent](skills/patent/) | 代码对比 → 创新点识别 → 专利文档生成 | 已就绪 |
+| [skills-collect](skills/skills-collect/) | 自动化 skill 集成与更新（依赖收集+路径定制） | 已就绪 |
 | [bug-fixer](skills/bug-fixer/) | Bug 定位/分析/评估/修复套件 | localizer 已就绪 |
 
 ## 依赖
