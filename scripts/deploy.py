@@ -110,14 +110,15 @@ def main() -> None:
         return
 
     if args.all:
-        if not args.target:
+        target = args.target or args.skill or "."
+        if target and target.startswith("-"):
             print("Error: --all requires a target path")
             sys.exit(1)
         for skill_name in list_skills(SKILLS_DIR):
             # 只部署顶级 skill（跳过子 skill，它们随套件一起部署）
             if "/" not in skill_name:
                 print(f"Deploying {skill_name}...")
-                deploy_skill(skill_name, args.target, use_link=args.link)
+                deploy_skill(skill_name, target, use_link=args.link)
         print("Done.")
         return
 

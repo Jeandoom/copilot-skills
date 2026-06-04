@@ -13,3 +13,9 @@ skills/**/credentials.json
 # Legacy paths (keep for reference)
 .claude/skills/jihulab/config.json
 .claude/skills/jihulab/env-config.json
+
+# Local skill deployments (symlinks/copies - use deploy.py to create)
+.claude/skills/
+
+# IDE
+.cursor/
