@@ -15,6 +15,7 @@ copilot-skills/
 │       ├── analyzer/      #   子 skill：bug 分析
 │       ├── assessor/      #   子 skill：影响评估
 │       └── fixer/         #   子 skill：修复执行
+│   └── sls-explorer/     # 阿里云 SLS 日志查询与分析 skill
 ├── scripts/
 │   ├── install.py         # 安装脚本（其他用户使用）
 │   ├── deploy.py          # 部署脚本（开发者使用，复制到目标项目）
@@ -76,6 +77,7 @@ python scripts/install.py patent --link
 | **patent** | "写专利"、"专利文档"、"对比代码生成专利" |
 | **jihulab** | "查看 jihulab 上的代码"、"查看提交记录" |
 | **bug-fixer** | "帮我定位这个 bug"、"分析这个异常" |
+| **sls-explorer** | "查日志"、"看日志"、"SLS"、"线上报错"、"日志分析" |
 | **skills-collect** | "集成 skill"、"更新 skill"、"skill 同步" |
 
 ## 开发者指南
@@ -162,6 +164,7 @@ description: <一句话描述，用于触发匹配>
 | [patent](skills/patent/) | 代码对比 → 创新点识别 → 专利文档生成 | 已就绪 |
 | [skills-collect](skills/skills-collect/) | 自动化 skill 集成与更新（依赖收集+路径定制） | 已就绪 |
 | [bug-fixer](skills/bug-fixer/) | Bug 定位/分析/评估/修复套件 | localizer 已就绪 |
+| [sls-explorer](skills/sls-explorer/) | 阿里云 SLS 日志查询与分析（关键字搜索/错误趋势/上下文追踪/自然语言查询） | 已就绪 |
 
 ## 依赖
 
