@@ -1,11 +1,11 @@
 ---
 name: jihulab
-description: Jihulab (GitLab) 代码查询与变更查询工具 - 通过自然语言查看项目文件代码、提交记录，支持环境-分支映射。
+description: Jihulab (GitLab) 代码查询、变更查询与代码拉取工具 - 通过自然语言查看项目文件代码、提交记录，支持 PAT 认证 fetch/pull，环境-分支映射。
 ---
 
 # Jihulab Code Query Skill
 
-通过 GitLab API V4 查询 jihulab.com 上的项目代码和变更记录。
+通过 GitLab API V4 查询 jihulab.com 上的项目代码和变更记录，并支持通过 PAT 认证拉取代码。
 
 ## 前置条件
 
@@ -16,7 +16,7 @@ description: Jihulab (GitLab) 代码查询与变更查询工具 - 通过自然�
 ## 工具位置
 
 ```
-skills/jihulab/jihulab.py
+<skill-dir>/jihulab.py
 ```
 
 ## 配置管理
@@ -26,7 +26,7 @@ skills/jihulab/jihulab.py
 当用户说"设置 jihulab token/令牌"时：
 
 ```bash
-python skills/jihulab/jihulab.py token set <glpat-xxx>
+python <skill-dir>/jihulab.py token set <glpat-xxx>
 ```
 
 ### 管理环境-分支映射
@@ -34,9 +34,9 @@ python skills/jihulab/jihulab.py token set <glpat-xxx>
 当用户说"配置环境 xxx 用分支 yyy"时：
 
 ```bash
-python skills/jihulab/jihulab.py env set <env-name> <branch>
-python skills/jihulab/jihulab.py env list
-python skills/jihulab/jihulab.py env remove <env-name>
+python <skill-dir>/jihulab.py env set <env-name> <branch>
+python <skill-dir>/jihulab.py env list
+python <skill-dir>/jihulab.py env remove <env-name>
 ```
 
 常用配置示例：
@@ -48,7 +48,7 @@ python skills/jihulab/jihulab.py env remove <env-name>
 当用户说"查看/显示 xxx 项目的 yyy 文件"时：
 
 ```bash
-python skills/jihulab/jihulab.py file <group/project> <file-path> [--branch <name>] [--start N] [--end N]
+python <skill-dir>/jihulab.py file <group/project> <file-path> [--branch <name>] [--start N] [--end N]
 ```
 
 **参数说明**：
@@ -58,7 +58,7 @@ python skills/jihulab/jihulab.py file <group/project> <file-path> [--branch <nam
 - `--start / --end` — 行号范围（1-based），可选
 
 **示例**：
-- "查看 prod 环境的 my-team/api 的 src/app.py" → `python skills/jihulab/jihulab.py file my-team/api src/app.py --branch prod`
+- "查看 prod 环境的 my-team/api 的 src/app.py" → `python <skill-dir>/jihulab.py file my-team/api src/app.py --branch prod`
 - "看 src/app.py 第 20-50 行" → 追加 `--start 20 --end 50`
 - "看 feature-login 分支的 config.yaml" → `--branch feature-login`
 
@@ -67,7 +67,7 @@ python skills/jihulab/jihulab.py file <group/project> <file-path> [--branch <nam
 当用户说"查看/显示 xxx 项目的提交记录/变更记录/commit"时：
 
 ```bash
-python skills/jihulab/jihulab.py commits <group/project> [--path <file>] [--branch <name>] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--limit N]
+python <skill-dir>/jihulab.py commits <group/project> [--path <file>] [--branch <name>] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--limit N]
 ```
 
 **参数说明**：
@@ -77,8 +77,38 @@ python skills/jihulab/jihulab.py commits <group/project> [--path <file>] [--bran
 - `--limit` — 返回条数（默认 20）
 
 **示例**：
-- "看下 my-team/api 最近 10 条提交" → `python skills/jihulab/jihulab.py commits my-team/api --limit 10`
-- "查看 prod 环境的 src/main.py 变更" → `python skills/jihulab/jihulab.py commits my-team/api --path src/main.py --branch prod`
+- "看下 my-team/api 最近 10 条提交" → `python <skill-dir>/jihulab.py commits my-team/api --limit 10`
+- "查看 prod 环境的 src/main.py 变更" → `python <skill-dir>/jihulab.py commits my-team/api --path src/main.py --branch prod`
+
+## 拉取代码（fetch / pull）
+
+当用户说"拉取/更新/同步 projects/xxx 的代码"时，使用 PAT 认证方式 fetch/pull：
+
+```bash
+# 拉取并合并（fetch + merge）
+python <skill-dir>/jihulab.py pull <local-dir> [--branch <name>]
+
+# 仅拉取不合并
+python <skill-dir>/jihulab.py fetch <local-dir> [--branch <name>]
+```
+
+**参数说明**：
+- `local-dir` — 本地项目路径（如 `projects/aix-py`），支持相对/绝对路径
+- `--branch` — 可选，分支名或环境名，默认当前分支
+
+**工作原理**：
+1. 自动从 `<local-dir>/.git/config` 读取 remote origin 的 SSH URL
+2. 将 SSH URL 转为 HTTPS+PAT URL（`https://oauth2:<PAT>@jihulab.com/...`）
+3. 执行 `git fetch <https-url> <branch>`
+4. `pull` 命令会额外执行 `git merge FETCH_HEAD` 并显示更新摘要
+
+**示例**：
+- "拉取 aix-py 最新代码" → `python <skill-dir>/jihulab.py pull projects/aix-py`
+- "更新 aix-py 的 master 分支" → `python <skill-dir>/jihulab.py pull projects/aix-py --branch master`
+- "仅 fetch aix-py 不合并" → `python <skill-dir>/jihulab.py fetch projects/aix-py`
+- "拉取 prod 环境代码" → `python <skill-dir>/jihulab.py pull projects/aix-py --branch prod`
+
+**注意**：`projects/` 目录下的直接 `git fetch/pull` 会被 hook 拦截，必须通过此 skill 操作。
 
 ## 分支解析规则
 
@@ -91,6 +121,6 @@ python skills/jihulab/jihulab.py commits <group/project> [--path <file>] [--bran
 ## 注意事项
 
 - 所有命令在项目根目录下执行
-- 首次使用前必须先配置令牌：`python skills/jihulab/jihulab.py token set <your-token>`
+- 首次使用前必须先配置令牌：`python <skill-dir>/jihulab.py token set <your-token>`
 - 如果返回 404 错误，提示用户检查项目路径格式（`group/project`）和文件路径
 - 如果返回 401 错误，提示用户令牌可能已过期，需要重新设置

@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import subprocess
 import sys
 import re
 from pathlib import Path
@@ -196,6 +197,131 @@ def cmd_commits(args):
         print()
 
 
+# ── fetch / pull helpers ────────────────────────────────────────────
+
+def get_remote_url(local_dir, remote='origin'):
+    """Read remote URL from a local git repo."""
+    result = subprocess.run(
+        ['git', '-C', local_dir, 'remote', 'get-url', remote],
+        capture_output=True, text=True, encoding='utf-8', errors='replace'
+    )
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def get_current_branch(local_dir):
+    """Get the current branch name of a local git repo."""
+    result = subprocess.run(
+        ['git', '-C', local_dir, 'rev-parse', '--abbrev-ref', 'HEAD'],
+        capture_output=True, text=True, encoding='utf-8', errors='replace'
+    )
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def remote_to_https_url(ssh_url, token):
+    """Convert SSH URL to HTTPS+PAT URL.
+    git@jihulab.com:group/project.git -> https://oauth2:<token>@jihulab.com/group/project.git
+    """
+    match = re.match(r'git@([^:]+):(.+\.git)', ssh_url)
+    if not match:
+        return None
+    host, path = match.groups()
+    return f'https://oauth2:{token}@{host}/{path}'
+
+
+def cmd_fetch(args):
+    token = require_token()
+    local_dir = str(Path(args.local_dir).resolve())
+
+    ssh_url = get_remote_url(local_dir)
+    if not ssh_url:
+        print(f"ERROR: Cannot read remote URL from {local_dir}", file=sys.stderr)
+        sys.exit(1)
+
+    https_url = remote_to_https_url(ssh_url, token)
+    if not https_url:
+        print(f"ERROR: Remote URL is not SSH format: {ssh_url}", file=sys.stderr)
+        sys.exit(1)
+
+    branch = resolve_branch(args.branch) or get_current_branch(local_dir)
+    if not branch:
+        print("ERROR: Cannot determine branch. Use --branch to specify.", file=sys.stderr)
+        sys.exit(1)
+
+    print(f"Fetching {branch} ...")
+
+    result = subprocess.run(
+        ['git', '-C', local_dir, 'fetch', https_url, branch],
+        capture_output=True, text=True, encoding='utf-8', errors='replace'
+    )
+    if result.returncode != 0:
+        print(f"ERROR: git fetch failed:\n{result.stderr}", file=sys.stderr)
+        sys.exit(1)
+
+    if result.stderr:
+        # git fetch outputs progress to stderr
+        for line in result.stderr.strip().split('\n'):
+            if line.strip():
+                print(f"  {line}")
+
+
+def cmd_pull(args):
+    token = require_token()
+    local_dir = str(Path(args.local_dir).resolve())
+
+    ssh_url = get_remote_url(local_dir)
+    if not ssh_url:
+        print(f"ERROR: Cannot read remote URL from {local_dir}", file=sys.stderr)
+        sys.exit(1)
+
+    https_url = remote_to_https_url(ssh_url, token)
+    if not https_url:
+        print(f"ERROR: Remote URL is not SSH format: {ssh_url}", file=sys.stderr)
+        sys.exit(1)
+
+    branch = resolve_branch(args.branch) or get_current_branch(local_dir)
+    if not branch:
+        print("ERROR: Cannot determine branch. Use --branch to specify.", file=sys.stderr)
+        sys.exit(1)
+
+    print(f"Fetching {branch} ...")
+
+    result = subprocess.run(
+        ['git', '-C', local_dir, 'fetch', https_url, branch],
+        capture_output=True, text=True, encoding='utf-8', errors='replace'
+    )
+    if result.returncode != 0:
+        print(f"ERROR: git fetch failed:\n{result.stderr}", file=sys.stderr)
+        sys.exit(1)
+
+    # Check if there are new commits
+    log_result = subprocess.run(
+        ['git', '-C', local_dir, 'log', 'HEAD..FETCH_HEAD', '--oneline'],
+        capture_output=True, text=True, encoding='utf-8', errors='replace'
+    )
+
+    if not log_result.stdout or not log_result.stdout.strip():
+        print("Already up to date.")
+        return
+
+    new_commits = log_result.stdout.strip().split('\n')
+    print(f"\n{len(new_commits)} new commit(s):")
+    for line in new_commits:
+        print(f"  {line}")
+
+    # Merge
+    print(f"\nMerging {branch} ...")
+    merge_result = subprocess.run(
+        ['git', '-C', local_dir, 'merge', 'FETCH_HEAD'],
+        capture_output=True, text=True, encoding='utf-8', errors='replace'
+    )
+    if merge_result.returncode != 0:
+        print(f"ERROR: git merge failed:\n{merge_result.stderr}", file=sys.stderr)
+        sys.exit(1)
+
+    if merge_result.stdout and merge_result.stdout.strip():
+        print(merge_result.stdout.strip())
+
+
 # ── CLI ─────────────────────────────────────────────────────────────
 
 def main():
@@ -239,6 +365,16 @@ def main():
     co.add_argument("--until", help="End date (ISO format)")
     co.add_argument("--limit", type=int, default=20, help="Number of commits (default: 20)")
 
+    # fetch
+    fh = sub.add_parser("fetch", help="Fetch remote branch via PAT (no merge)")
+    fh.add_argument("local_dir", help="Local project directory (e.g., projects/aix-py)")
+    fh.add_argument("--branch", "-b", help="Branch name or environment name (default: current branch)")
+
+    # pull
+    pl = sub.add_parser("pull", help="Fetch and merge remote branch via PAT")
+    pl.add_argument("local_dir", help="Local project directory (e.g., projects/aix-py)")
+    pl.add_argument("--branch", "-b", help="Branch name or environment name (default: current branch)")
+
     args = parser.parse_args()
 
     if args.command == "token":
@@ -261,6 +397,10 @@ def main():
         cmd_file(args)
     elif args.command == "commits":
         cmd_commits(args)
+    elif args.command == "fetch":
+        cmd_fetch(args)
+    elif args.command == "pull":
+        cmd_pull(args)
     else:
         parser.print_help()
 
