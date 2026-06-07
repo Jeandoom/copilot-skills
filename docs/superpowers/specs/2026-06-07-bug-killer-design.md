@@ -5,13 +5,13 @@
 
 ## 概述
 
-将现有 `bug-fixer` 技能重构为 `bug-killer`，集成公司内部四大可观测性与代码查询能力（slser、langfuser、opser、gitlaber），实现全链路 Bug 分析。同时统一技能命名风格。
+将现有 `bug-fix` 技能重构为 `bug-killer`，集成公司内部四大可观测性与代码查询能力（slser、langfuser、opser、gitlaber），实现全链路 Bug 分析。同时统一技能命名风格。
 
 ## 改名映射
 
 | 旧名 | 新名 | 说明 |
 |------|------|------|
-| `bug-fixer` | `bug-killer` | 根目录改名 |
+| `bug-fix` | `bug-killer` | 根目录改名（原目录名 bug-fixer → bug-killer） |
 | `sls-explorer` | `slser` | 阿里云 SLS 日志查询 |
 | `jihulab` | `gitlaber` | GitLab 源码查询 |
 | `langfuser` | `langfuser`（不变） | 已在 C:\Users\admin\.claude\skills\，不在本仓库 |
@@ -21,11 +21,11 @@
 
 ```
 skills/
-├── bug-killer/              # 原 bug-fixer，重命名
+├── bug-killer/              # 原 bug-fix，重命名
 │   ├── SKILL.md             # 编排器
 │   ├── bug-analyzer/        # 原 localizer+analyzer+assessor 合并
 │   │   └── SKILL.md         # 集成 slser/langfuser/opser/gitlaber
-│   └── bug-fixer/           # 占位
+│   └── bug-fix/           # 占位
 │       └── SKILL.md         # 暂不实现
 ├── gitlaber/                # 原 jihulab，重命名
 │   ├── SKILL.md             # 更新 skill name 和引用
@@ -57,17 +57,17 @@ skills/
     │
     ├─ 用户只说"分析这个 bug" → 调用 bug-analyzer
     │
-    ├─ 用户只说"修复这个 bug" → 先调 bug-analyzer → 再调 bug-fixer
+    ├─ 用户只说"修复这个 bug" → 先调 bug-analyzer → 再调 bug-fix
     │
     └─ 用户说完整的排查+修复 → 按序执行全流程
 ```
 
 1. 判断用户意图（仅分析 / 仅修复 / 全流程）
 2. 调用 `bug-killer/bug-analyzer` 生成分析报告
-3. 如果用户需要修复且 bug-fixer 可用，调用 `bug-killer/bug-fixer`
+3. 如果用户需要修复且 bug-fix 可用，调用 `bug-killer/bug-fix`
 4. 用户可在任意阶段暂停
 
-### 与原 bug-fixer 的区别
+### 与原 bug-fix 的区别
 
 原版有 4 个子 skill（localizer→analyzer→assessor→fixer），新版合并为 2 个（analyzer+fixer）。analyzer 内部整合了定位+分析+评估，并集成了外部 4 个 skill。
 
@@ -197,7 +197,7 @@ Langfuse LLM 调用 (traceId=abc123)
 - **理由**: [说明]
 ```
 
-## bug-fixer 子 skill（占位）
+## bug-fix 子 skill（占位）
 
 暂不实现，仅包含框架 SKILL.md 标注"待实现"。后续将基于分析报告自动生成修复代码。
 
