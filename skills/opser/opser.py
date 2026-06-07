@@ -79,7 +79,7 @@ class OpsClient:
         if not self.token:
             print(f"ERROR: Login succeeded but no token in response: {data}", file=sys.stderr)
             sys.exit(1)
-        self.session.headers["Authorization"] = f"Bearer {self.token}"
+        self.session.headers["Authorization"] = f"BEARER {self.token}"
 
     def _get(self, path, params=None):
         """Authenticated GET request."""
@@ -140,9 +140,14 @@ def handle_error(exc):
 
 
 def find_by_name(items, name, field="name"):
-    """Find items matching name (case-insensitive substring match).
+    """Find items matching name. Prefers exact match, then substring match.
     Returns list of matching items."""
     name_lower = name.lower()
+    # Exact match first
+    exact = [item for item in items if str(item.get(field, "")).lower() == name_lower]
+    if exact:
+        return exact
+    # Fallback to substring match
     return [item for item in items if name_lower in str(item.get(field, "")).lower()]
 
 
@@ -235,73 +240,55 @@ def cmd_git_info(args):
         project = matches[0]
         project_id = project.get("id")
 
-        # Step 2: Find cluster by name
-        clusters_data = client.get_clusters()
-        if isinstance(clusters_data, dict):
-            clusters = clusters_data.get("results", clusters_data.get("data", []))
-        else:
-            clusters = clusters_data
-
-        cluster_matches = find_by_name(clusters, args.env)
-        if not cluster_matches:
-            print(f"ERROR: Environment '{args.env}' not found. Available clusters:", file=sys.stderr)
-            for c in clusters[:20]:
-                print(f"  - {c.get('name', '?')} (id={c.get('id', '?')})", file=sys.stderr)
-            sys.exit(1)
-
-        cluster = cluster_matches[0]
-        cluster_id = cluster.get("id")
-
-        # Step 3: Get latest deployment
+        # Step 2: Get recent deployments for this project (all clusters)
+        # Then filter by environment name in the deployment records
+        env_lower = args.env.lower()
         deployments_data = client.get_deployments(
             project=project_id,
-            cluster=cluster_id,
-            limit=1,
+            cluster="",
+            limit=50,
         )
         if isinstance(deployments_data, dict):
             deployments = deployments_data.get("results", deployments_data.get("data", []))
         else:
             deployments = deployments_data
 
-        if not deployments:
-            print(f"No deployment records found for project '{project.get('name')}' in environment '{cluster.get('name')}'.")
+        # Filter deployments by cluster_name matching env
+        matched = [
+            d for d in deployments
+            if env_lower in str(d.get("cluster_name", "")).lower()
+        ]
+
+        if not matched:
+            # Show available environments for this project
+            envs = set()
+            for d in deployments:
+                cn = d.get("cluster_name")
+                if cn:
+                    envs.add(cn)
+            if envs:
+                print(f"No deployment records found for project '{project.get('name')}' matching '{args.env}'.")
+                print(f"Available environments: {', '.join(sorted(envs))}")
+            else:
+                print(f"No deployment records found for project '{project.get('name')}'.")
             return
 
-        deploy = deployments[0]
+        deploy = matched[0]
+        cluster_name = deploy.get("cluster_name", args.env)
 
-        # Step 4: Extract git info and format output
-        # Field names depend on actual API response — use defensive extraction
-        git_repo = (
-            deploy.get("git_repo")
-            or deploy.get("repo_url")
-            or deploy.get("git_url")
-            or deploy.get("repository")
-            or "N/A"
-        )
-        branch = (
-            deploy.get("branch")
-            or deploy.get("git_branch")
-            or deploy.get("ref")
-            or "N/A"
-        )
-        deploy_time = (
-            deploy.get("created_at")
-            or deploy.get("deploy_time")
-            or deploy.get("updated_at")
-            or "N/A"
-        )
-        status = (
-            deploy.get("status")
-            or deploy.get("state")
-            or "N/A"
-        )
+        # Step 3: Extract git info and format output
+        # Git repo URL comes from project details, branch from deployment record
+        git_repo = project.get("http_url") or project.get("git_url") or "N/A"
+        branch = deploy.get("branch") or "N/A"
+        deploy_time = deploy.get("created_at") or "N/A"
+        status = deploy.get("status") or "N/A"
 
         # Print Markdown table
-        print(f"## 项目 {project.get('name', '?')} 在 {cluster.get('name', '?')} 环境的部署信息\n")
+        print(f"## 项目 {project.get('name', '?')} 在 {cluster_name} 环境的部署信息\n")
         print("| 字段 | 值 |")
         print("|------|------|")
         print(f"| 项目 | {project.get('name', '?')} |")
-        print(f"| 环境 | {cluster.get('name', '?')} |")
+        print(f"| 环境 | {cluster_name} |")
         print(f"| Git 仓库 | {git_repo} |")
         print(f"| 部署分支 | {branch} |")
         print(f"| 最近部署时间 | {deploy_time} |")
