@@ -12,13 +12,48 @@ description: Use when writing patent documents from code — comparing old/new c
 
 用户提到以下任一关键词时使用本 skill：
 - "专利", "写专利", "专利文档", "patent"
-- "创新点", "专利申请"
+- "创新点", "专利申请", "分析项目", "找创新点", "发现创新", "分析"
 - "审查意见", "受理", "回复审查"
+- "筛选创新点", "推荐专利候选", "创新管理"
 - 对比代码差异并要求生成技术文档
 
 ---
 
 ## 执行流程
+
+### 阶段 0A：创新发现
+
+**触发条件**：用户说"分析 xxx 项目"、"找创新点"、"发现创新"、"分析项目"等。
+
+**流程**：
+
+1. **确认目标项目**：从 `projects/` 下选择，或用户指定路径
+2. **获取 commit 历史**：读取目标项目最近 2 周的 commit（`git log --since="2 weeks ago" --oneline`）
+3. **读取核心源码**：基于 commit 涉及的文件，使用 Glob + Read 读取完整内容
+4. **识别技术创新点**，按以下标准评估：
+   - `innovation_level`: `core`（架构级变化）/ `supporting`（配套方案）/ `incremental`（实现细节）
+   - `patent_value`: `high` / `medium` / `low`
+5. **获取代码参与人**：对关键文件运行 `git blame --line-porcelain`，提取作者信息
+6. **生成创新点文件**：为每个创新点创建 `innovations/{项目名}/{slug}.md`
+   - frontmatter 记录元数据（name, title, project, source_commit, status, innovation_level, patent_value, blame_participants, related_files, patent_doc）
+   - 正文包含：背景与问题、创新描述、核心代码片段、与其他创新点的关系
+7. **更新项目索引**：创建或更新 `innovations/{项目名}/_index.md`（记录项目信息、最近分析 commit、创新点总数）
+8. **更新流水线**：在 `records/_pipeline.md` 的"待筛选"区域追加新发现的创新点
+9. **向用户展示**：列出所有发现的创新点及其价值评估，让用户确认
+
+### 阶段 0B：创新筛选
+
+**触发条件**：用户说"筛选创新点"、"推荐专利候选"、"创新管理"等。
+
+**流程**：
+
+1. 读取 `innovations/` 下所有创新点文件的 frontmatter
+2. 按 `patent_value`（high > medium > low）和 `innovation_level`（core > supporting > incremental）排序
+3. 展示推荐列表，标注 `high+core` 的创新点为"推荐专利候选"
+4. 用户选择后，将选中创新点的 `status` 更新为 `shortlisted`
+5. 更新 `records/_pipeline.md`：将选中项从"待筛选"移至"已入围"
+
+---
 
 ### 阶段 1：输入解析
 
@@ -52,6 +87,7 @@ digraph input_type {
 - 参考专利目录（如已有专利文档，保持术语和风格一致）
 - Word 模板路径（默认使用本 skill 自带的 `模板/` 目录下第一个 `.docx` 文件）
 - 专利文档格式规范见本 skill 自带的 `专利文档格式.md`
+- **如果用户选择了 shortlisted 创新点**：自动从 `innovations/` 读取关联文件和代码作为输入
 
 ### 阶段 2：代码阅读与对比
 
@@ -139,6 +175,8 @@ digraph input_type {
 
 在专利文档同一目录下创建 `context.md` 文件，记录专利相关的代码上下文信息，用于后续审查回复时快速定位和分析。
 
+**输出路径**：`patents/{yyyy-MM}/{专利名}/`，其中 `yyyy-MM` 取当前年月（如 `2026-06`）。
+
 **文件命名**：`context.md`
 
 **文件结构**：
@@ -184,6 +222,11 @@ digraph input_type {
 3. 关键配置和常量
 4. 无需重新扫描整个项目或询问用户分支信息
 
+**生成后自动更新**：
+1. 在 `records/` 下创建 `{专利名}/record.md`（如不存在）
+2. 更新 `records/_pipeline.md`：将对应创新点移至"已完成 (patented)"
+3. 更新关联的 `innovations/{项目名}/{slug}.md` 的 `patent_doc` 字段和 `status` 为 `patented`
+
 ### 阶段 6：Markdown → Word 转换
 
 生成 Markdown 文件后，自动调用转换工具生成 Word 文档：
@@ -198,6 +241,7 @@ python -X utf8 <skill-dir>/tools/md2docx.py <input.md> [-t template.docx] [-o ou
 - `<skill-dir>/tools/md2docx.py` 脚本已随 skill 一起安装
 - `python-docx` 已安装（`pip install python-docx`）
 - Word 模板文件在 `<skill-dir>/模板/` 目录下
+- Word 模板文件存在
 
 **如果转换失败**：告知用户 Markdown 文件已生成，手动转换命令为上述命令。
 
