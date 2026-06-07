@@ -7,16 +7,14 @@ Claude Code Skills 开发与版本控制仓库。集中管理自研和常用的 
 ```
 copilot-skills/
 ├── skills/                 # Skill 源目录（版本控制主体）
-│   ├── jihulab/           # Jihulab (GitLab) 代码查询 skill
-│   ├── patent/            # 专利文档生成 skill
-│   ├── skills-collect/    # Skill 集成与更新工具
-│   └── bug-fixer/         # Bug 定位/分析/评估/修复套件
-│       ├── localizer/     #   子 skill：bug 定位
-│       ├── analyzer/      #   子 skill：bug 分析
-│       ├── assessor/      #   子 skill：影响评估
-│       └── fixer/         #   子 skill：修复执行
-│   └── sls-explorer/     # 阿里云 SLS 日志查询与分析 skill
-│   └── opser/            # Ops 平台部署信息查询 skill
+│   ├── gitlaber/           # GitLab 源码查询 skill（原 jihulab）
+│   ├── patent/             # 专利文档生成 skill
+│   ├── skills-collect/     # Skill 集成与更新工具
+│   ├── bug-killer/         # Bug 全链路分析与修复套件
+│   │   ├── bug-analyzer/   #   子 skill：集成 slser/langfuser/opser/gitlaber
+│   │   └── bug-fix/        #   子 skill：修复执行（待实现）
+│   ├── slser/              # 阿里云 SLS 日志查询 skill（原 sls-explorer）
+│   └── opser/              # Ops 平台部署信息查询 skill
 ├── scripts/
 │   ├── install.py         # 安装脚本（其他用户使用）
 │   ├── deploy.py          # 部署脚本（开发者使用，复制到目标项目）
@@ -76,9 +74,9 @@ python scripts/install.py patent --link
 | Skill | 触发词示例 |
 |---|---|
 | **patent** | "写专利"、"专利文档"、"对比代码生成专利" |
-| **jihulab** | "查看 jihulab 上的代码"、"查看提交记录" |
-| **bug-fixer** | "帮我定位这个 bug"、"分析这个异常" |
-| **sls-explorer** | "查日志"、"看日志"、"SLS"、"线上报错"、"日志分析" |
+| **gitlaber** | "查看 jihulab 上的代码"、"查看提交记录"、"查看源码" |
+| **bug-killer** | "帮我定位这个 bug"、"分析这个异常"、"根因分析"、"排查问题" |
+| **slser** | "查日志"、"看日志"、"SLS"、"线上报错"、"日志分析" |
 | **opser** | "ops"、"部署信息"、"git分支"、"哪个分支"、"环境" |
 | **skills-collect** | "集成 skill"、"更新 skill"、"skill 同步" |
 
@@ -162,12 +160,12 @@ description: <一句话描述，用于触发匹配>
 
 | Skill | 说明 | 状态 |
 |---|---|---|
-| [jihulab](skills/jihulab/) | Jihulab (GitLab) 代码查询与变更记录 | 已就绪 |
+| [gitlaber](skills/gitlaber/) | GitLab 源码查询与代码拉取 | 已就绪 |
 | [patent](skills/patent/) | 代码对比 → 创新点识别 → 专利文档生成 | 已就绪 |
 | [skills-collect](skills/skills-collect/) | 自动化 skill 集成与更新（依赖收集+路径定制） | 已就绪 |
-| [bug-fixer](skills/bug-fixer/) | Bug 定位/分析/评估/修复套件 | localizer 已就绪 |
-| [sls-explorer](skills/sls-explorer/) | 阿里云 SLS 日志查询与分析（关键字搜索/错误趋势/上下文追踪/自然语言查询） | 已就绪 |
-| [opser](skills/opser/) | Ops 平台部署信息查询（项目 git 仓库地址、分支、环境） | 已就绪 |
+| [bug-killer](skills/bug-killer/) | Bug 全链路分析（集成 slser/langfuser/opser/gitlaber） | bug-analyzer 已就绪 |
+| [slser](skills/slser/) | 阿里云 SLS 日志查询与分析 | 已就绪 |
+| [opser](skills/opser/) | Ops 平台部署信息查询（git 仓库/分支/版本） | 已就绪 |
 
 ## 依赖
 
