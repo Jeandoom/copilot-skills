@@ -1,5 +1,5 @@
 ---
-name: sls-explorer
+name: slser
 description: 阿里云 SLS 日志查询与分析。通过自然语言查询线上日志、分析错误趋势、追踪日志上下文，用于定位生产环境 Bug。触发词：查日志、看日志、SLS、日志分析、错误趋势、线上报错。
 ---
 
@@ -127,7 +127,7 @@ description: 阿里云 SLS 日志查询与分析。通过自然语言查询线�
 - [ ] 询问用户是否需要：
   - 扩大时间范围继续追踪
   - 切换到其他 `__source__` 追踪
-  - 基于日志内容进入 bug-fixer/localizer 定位代码
+  - 基于日志内容进入 bug-killer/bug-analyzer 进行全链路分析
 
 ---
 
@@ -195,8 +195,8 @@ description: 阿里云 SLS 日志查询与分析。通过自然语言查询线�
 
 ## 与其他 Skill 的协作
 
-- **bug-fixer/localizer**: 查到错误日志后，可将错误堆栈/异常信息传递给 localizer 定位代码行
-- 建议用户串联使用："先用 sls-explorer 查日志 → 再用 bug-fixer 定位代码"
+- **bug-killer/bug-analyzer**: 查到错误日志后，可将日志+traceId 传递给 bug-analyzer 进行全链路分析
+- 建议串联使用："先用 slser 查日志拿到 traceId → 用 langfuser 查 LLM 链路 → 用 bug-killer/bug-analyzer 综合分析"
 
 ## 依赖
 

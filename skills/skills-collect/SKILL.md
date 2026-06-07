@@ -15,7 +15,7 @@ description: 将外部 Claude Code skill 集成到本项目的 skills/ 目录中
 
 ## 输入
 
-- **必须**：skill 名称（如 `patent`、`jihulab`）
+- **必须**：skill 名称（如 `patent`、`gitlaber`）
 - **可选**：源路径（不提供时自动查找 `~/.claude/skills/`）
 
 ## 执行流程（Checklist）

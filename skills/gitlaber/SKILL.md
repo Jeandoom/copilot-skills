@@ -1,5 +1,5 @@
 ---
-name: jihulab
+name: gitlaber
 description: Jihulab (GitLab) 代码查询、变更查询与代码拉取工具 - 通过自然语言查看项目文件代码、提交记录，支持 PAT 认证 fetch/pull，环境-分支映射。
 ---
 
