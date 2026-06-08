@@ -1,0 +1,572 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "默认模块",
+    "description": "",
+    "version": "1.0.0"
+  },
+  "tags": [],
+  "paths": {
+    "/api/token/": {
+      "post": {
+        "summary": "登录",
+        "deprecated": false,
+        "description": "",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "accept",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "application/json, text/plain, */*",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accept-language",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "content-type",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "application/json",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dnt",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "1",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "https://ops.maycur.com",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "u=1, i",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "referer",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "https://ops.maycur.com/login",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sec-ch-ua",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "\"Chromium\";v=\"148\", \"Microsoft Edge\";v=\"148\", \"Not/A)Brand\";v=\"99\"",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sec-ch-ua-mobile",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "?0",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sec-ch-ua-platform",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "\"Windows\"",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sec-fetch-dest",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "empty",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sec-fetch-mode",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "cors",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sec-fetch-site",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "same-origin",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user-agent",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36 Edg/148.0.0.0",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Cookie",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "_ga=GA1.2.1548833601.1736319609; gr_user_id=1c831d56-4928-4c38-88b6-710c7c36fdf4; sensorsdata2015jssdkcross=%7B%22distinct_id%22%3A%2219623d560624f4-0a6db449e2a47c8-4c657b58-2359296-19623d56063cac%22%2C%22first_id%22%3A%22%22%2C%22props%22%3A%7B%22%24latest_traffic_source_type%22%3A%22%E7%9B%B4%E6%8E%A5%E6%B5%81%E9%87%8F%22%2C%22%24latest_search_keyword%22%3A%22%E6%9C%AA%E5%8F%96%E5%88%B0%E5%80%BC_%E7%9B%B4%E6%8E%A5%E6%89%93%E5%BC%80%22%2C%22%24latest_referrer%22%3A%22%22%7D%2C%22identities%22%3A%22eyIkaWRlbnRpdHlfY29va2llX2lkIjoiMTk2MjNkNTYwNjI0ZjQtMGE2ZGI0NDllMmE0N2M4LTRjNjU3YjU4LTIzNTkyOTYtMTk2MjNkNTYwNjNjYWMifQ%3D%3D%22%2C%22history_login_id%22%3A%7B%22name%22%3A%22%22%2C%22value%22%3A%22%22%7D%2C%22%24device_id%22%3A%2219623d560624f4-0a6db449e2a47c8-4c657b58-2359296-19623d56063cac%22%7D; __bid_n=19623d560776416e5960d6; Hm_lvt_5677331325d4a43cdac78032c707d643=1752137903; Hm_lvt_e931e938491c52e44958a0c2d9b28d7b=1752137903; Qs_lvt_514599=1744357937%2C1747018944%2C1749176456%2C1756964189; Qs_pv_514599=3477714947293141500%2C4342530268619897000%2C1713779651390659800%2C501212929339075300; _ga_31QP4VGBQE=GS2.2.s1758096488$o9$g0$t1758096488$j60$l0$h0; tfstk=gvBnpC6166RIGB0an4JQTepBjEFtRp9W_aHJyLLz_F8_AXLReODPyiRy9WGprYSkW9LdvpoC1ZIqp9FBeYvBFLzYk-eAvM9WU2rgXVmBQ3KjY8LrURJB2-5V23eAAMiZY1iKz-ek1Cz28U7yTC8wVFuezaRyQlxy22lrLaSajFtSTXRe8dJwmn9yzaJzjG864L-FzLrGbFtrpOoeuT5PQzK552choi6MxBYVjSM-FaDvOESeSYzVIH4WuM8iUY8EnDD5jMUnhGpCbZxAJRkhoGIAdC6uoJACQiX6tTio1GdX-d8C9yD6xwIlnCWU2mLFCgWXsKVSkF65bsdX32lempYHg97t4oJea3JeR6UnCHbdqtANLuhvf_71Epp4h28R6iXkqTa7IZjOD9O1Er2N4ScZgHYiFhrRQbGWThtMkedbxZxpAd2YjlcfNB-6mEEgjbGWThtMklqiGkOefnYA.; _c_WBKFRo=B0QLFQHWDJx4HUtACkNooLSUUhM3QKAN0aNAUz59; 9d14096445680f4b_gr_last_sent_cs1=UI213739870181412924; 9d14096445680f4b_gr_cs1=UI213739870181412924; csrftoken=tTbIFLUt5pMlqWmYfoabOcfjGDULbiZH",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "username",
+                  "password"
+                ]
+              },
+              "example": {
+                "username": "210456",
+                "password": "hjd@maycur"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/product/": {
+      "get": {
+        "summary": "产品信息列表查询",
+        "deprecated": false,
+        "description": "",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": [
+              "1000"
+            ],
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/product/118/": {
+      "get": {
+        "summary": "产品信息详情查询",
+        "deprecated": false,
+        "description": "",
+        "tags": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/project/": {
+      "get": {
+        "summary": "项目列表查询",
+        "deprecated": false,
+        "description": "",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "1000",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/deployment/request/": {
+      "get": {
+        "summary": "项目部署历史记录查询",
+        "deprecated": false,
+        "description": "",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "biz_type",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "PROJECT_DEPLOYMENT",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "632",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "0",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "10",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cluster",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accept",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "application/json, text/plain, */*",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accept-language",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "BEARER eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzgwOTA0MDM4LCJpYXQiOjE3ODA4MTc2MzgsImp0aSI6ImNkNTg0NjAxOTNjMjQ4Y2FiODNmNjg1YjlkNjE3ZTI2IiwidXNlcl9pZCI6IjMwMCIsImlzcyI6Ik1BWUNVUl9ET1AifQ.1mw4WDZzvMJRaNxC0tOkWE9bMspJAd3HkkFhFxNVNx0",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dnt",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "1",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "u=1, i",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "referer",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "https://ops.maycur.com/projects/AIR",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sec-ch-ua",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "\"Chromium\";v=\"148\", \"Microsoft Edge\";v=\"148\", \"Not/A)Brand\";v=\"99\"",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sec-ch-ua-mobile",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "?0",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sec-ch-ua-platform",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "\"Windows\"",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sec-fetch-dest",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "empty",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sec-fetch-mode",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "cors",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sec-fetch-site",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "same-origin",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user-agent",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36 Edg/148.0.0.0",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Cookie",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "_ga=GA1.2.1548833601.1736319609; gr_user_id=1c831d56-4928-4c38-88b6-710c7c36fdf4; sensorsdata2015jssdkcross=%7B%22distinct_id%22%3A%2219623d560624f4-0a6db449e2a47c8-4c657b58-2359296-19623d56063cac%22%2C%22first_id%22%3A%22%22%2C%22props%22%3A%7B%22%24latest_traffic_source_type%22%3A%22%E7%9B%B4%E6%8E%A5%E6%B5%81%E9%87%8F%22%2C%22%24latest_search_keyword%22%3A%22%E6%9C%AA%E5%8F%96%E5%88%B0%E5%80%BC_%E7%9B%B4%E6%8E%A5%E6%89%93%E5%BC%80%22%2C%22%24latest_referrer%22%3A%22%22%7D%2C%22identities%22%3A%22eyIkaWRlbnRpdHlfY29va2llX2lkIjoiMTk2MjNkNTYwNjI0ZjQtMGE2ZGI0NDllMmE0N2M4LTRjNjU3YjU4LTIzNTkyOTYtMTk2MjNkNTYwNjNjYWMifQ%3D%3D%22%2C%22history_login_id%22%3A%7B%22name%22%3A%22%22%2C%22value%22%3A%22%22%7D%2C%22%24device_id%22%3A%2219623d560624f4-0a6db449e2a47c8-4c657b58-2359296-19623d56063cac%22%7D; __bid_n=19623d560776416e5960d6; Hm_lvt_5677331325d4a43cdac78032c707d643=1752137903; Hm_lvt_e931e938491c52e44958a0c2d9b28d7b=1752137903; Qs_lvt_514599=1744357937%2C1747018944%2C1749176456%2C1756964189; Qs_pv_514599=3477714947293141500%2C4342530268619897000%2C1713779651390659800%2C501212929339075300; _ga_31QP4VGBQE=GS2.2.s1758096488$o9$g0$t1758096488$j60$l0$h0; tfstk=gvBnpC6166RIGB0an4JQTepBjEFtRp9W_aHJyLLz_F8_AXLReODPyiRy9WGprYSkW9LdvpoC1ZIqp9FBeYvBFLzYk-eAvM9WU2rgXVmBQ3KjY8LrURJB2-5V23eAAMiZY1iKz-ek1Cz28U7yTC8wVFuezaRyQlxy22lrLaSajFtSTXRe8dJwmn9yzaJzjG864L-FzLrGbFtrpOoeuT5PQzK552choi6MxBYVjSM-FaDvOESeSYzVIH4WuM8iUY8EnDD5jMUnhGpCbZxAJRkhoGIAdC6uoJACQiX6tTio1GdX-d8C9yD6xwIlnCWU2mLFCgWXsKVSkF65bsdX32lempYHg97t4oJea3JeR6UnCHbdqtANLuhvf_71Epp4h28R6iXkqTa7IZjOD9O1Er2N4ScZgHYiFhrRQbGWThtMkedbxZxpAd2YjlcfNB-6mEEgjbGWThtMklqiGkOefnYA.; _c_WBKFRo=B0QLFQHWDJx4HUtACkNooLSUUhM3QKAN0aNAUz59; 9d14096445680f4b_gr_last_sent_cs1=UI213739870181412924; 9d14096445680f4b_gr_cs1=UI213739870181412924; csrftoken=tTbIFLUt5pMlqWmYfoabOcfjGDULbiZH",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/cluster/": {
+      "get": {
+        "summary": "集群列表查询",
+        "deprecated": false,
+        "description": "",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "1000",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    }
+  },
+  "components": {
+    "schemas": {},
+    "responses": {},
+    "securitySchemes": {}
+  },
+  "servers": [
+    {
+      "url": "https://ops.maycur.com/",
+      "description": "ops"
+    }
+  ],
+  "security": []
+}

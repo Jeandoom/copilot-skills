@@ -19,3 +19,15 @@ skills/**/credentials.json
 
 # IDE
 .cursor/
+.vscode/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Claude Code user settings
+.claude/settings.json
+.claude/settings.local.json
+
+# Temporary debug files
+tmp_*.json
