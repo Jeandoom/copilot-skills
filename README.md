@@ -10,6 +10,7 @@ copilot-skills/
 │   ├── gitlaber/           # GitLab 源码查询 skill（原 jihulab）
 │   ├── patent/             # 专利文档生成 skill
 │   ├── skills-collect/     # Skill 集成与更新工具
+│   ├── skills-evolve/      # 经验沉淀与 Skill 进化工具
 │   ├── bug-killer/         # Bug 全链路分析与修复套件
 │   │   ├── bug-analyzer/   #   子 skill：集成 slser/langfuser/opser/gitlaber
 │   │   └── bug-fix/        #   子 skill：修复执行（待实现）
@@ -78,7 +79,7 @@ python scripts/install.py patent --link
 | **bug-killer** | "帮我定位这个 bug"、"分析这个异常"、"根因分析"、"排查问题" |
 | **slser** | "查日志"、"看日志"、"SLS"、"线上报错"、"日志分析" |
 | **opser** | "ops"、"部署信息"、"git分支"、"哪个分支"、"环境" |
-| **skills-collect** | "集成 skill"、"更新 skill"、"skill 同步" |
+| **skills-evolve** | "总结经验"、"更新 skill"、"经验沉淀"、"skill 进化" |
 
 ## 开发者指南
 
@@ -163,6 +164,7 @@ description: <一句话描述，用于触发匹配>
 | [gitlaber](skills/gitlaber/) | GitLab 源码查询与代码拉取 | 已就绪 |
 | [patent](skills/patent/) | 代码对比 → 创新点识别 → 专利文档生成 | 已就绪 |
 | [skills-collect](skills/skills-collect/) | 自动化 skill 集成与更新（依赖收集+路径定制） | 已就绪 |
+| [skills-evolve](skills/skills-evolve/) | 经验沉淀与 Skill 进化（从会话提取知识→注入 SKILL.md） | 已就绪 |
 | [bug-killer](skills/bug-killer/) | Bug 全链路分析（集成 slser/langfuser/opser/gitlaber） | bug-analyzer 已就绪 |
 | [slser](skills/slser/) | 阿里云 SLS 日志查询与分析 | 已就绪 |
 | [opser](skills/opser/) | Ops 平台部署信息查询（git 仓库/分支/版本） | 已就绪 |

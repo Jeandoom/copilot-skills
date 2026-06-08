@@ -118,9 +118,46 @@ python <skill-dir>/jihulab.py fetch <local-dir> [--branch <name>]
 2. 用户提到环境名（如 prod/staging）→ 查 `env-config.json` 映射到分支
 3. 未指定 → 不传 ref 参数，API 返回默认分支内容
 
+## 常用项目速查
+
+| 项目 | ID | 路径 |
+|------|-----|------|
+| ai-dispatcher | 233017 | maycur/maycur-llm/ai-dispatcher |
+| aix-py | 281452 | maycur/maycur-llm/aix-py |
+| maycur-ai-audit | 338301 | maycur/maycur-llm/maycur-ai-audit |
+| dify | 227411 | maycur/maycur-llm/dify |
+| dify-dsl-backup | 275434 | maycur/maycur-llm/dify-dsl-backup |
+| ai-audit-server | 326189 | maycur/maycur-llm/ai-audit-server |
+
+## 代码搜索技巧
+
+当 `file` 命令无法定位目标文件时，可通过 GitLab API 搜索：
+
+### 搜索项目
+```bash
+TOKEN=$(python -c "import json; print(json.load(open('<skill-dir>/config.json'))['token'])")
+curl -s --header "PRIVATE-TOKEN: $TOKEN" \
+  "https://jihulab.com/api/v4/projects?search=PROJECT_NAME&per_page=10" \
+  | python -c "import sys,json; [print(f'{p[\"id\"]:6d}  {p[\"path_with_namespace\"]}') for p in json.load(sys.stdin)]"
+```
+
+### 搜索代码（Blob Search）
+```bash
+curl -s --header "PRIVATE-TOKEN: $TOKEN" \
+  "https://jihulab.com/api/v4/projects/PROJECT_ID/search?scope=blobs&search=KEYWORD&per_page=20" \
+  | python -c "import sys,json; [print(f'{b[\"filepath\"]}:{b[\"startline\"]}') for b in json.load(sys.stdin)]"
+```
+
+### 注意事项
+
+- Blob search 可能返回空结果（权限/索引原因），此时改用浏览目录 + 查看文件方式
+- 递归目录列表 `recursive=true` 默认 `per_page=20`，大项目需增加 `per_page` 或分页
+- CLI 不支持 `search` 子命令，搜索需直接调 API
+
 ## 注意事项
 
 - 所有命令在项目根目录下执行
 - 首次使用前必须先配置令牌：`python <skill-dir>/jihulab.py token set <your-token>`
 - 如果返回 404 错误，提示用户检查项目路径格式（`group/project`）和文件路径
 - 如果返回 401 错误，提示用户令牌可能已过期，需要重新设置
+- **先确认目标项目**：排查问题时先确定代码在哪个项目，避免在错误仓库搜索（如审核代码在 aix-py 不在 ai-dispatcher）

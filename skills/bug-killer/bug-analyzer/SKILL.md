@@ -151,6 +151,61 @@ description: Bug 全链路分析 — 集成 SLS 日志、Langfuse LLM 调用链�
 - **理由**: [说明]
 ```
 
+## 已知系统架构知识
+
+### 审核系统（ai-audit）多项目架构
+
+排查审核相关问题时，需先确认目标项目，**不要在错误项目中搜索代码**：
+
+```
+客户端 → ai-dispatcher (Java 网关, jihulab id:233017)
+              → aix-py (Python LangGraph, jihulab id:281452) ← 当前生产使用
+              → maycur-ai-audit (TypeScript, jihulab id:338301) ← 新实现，尚未完全替代
+```
+
+**关键认知**：
+- **ai-dispatcher** 是 Java API 网关，仅做请求路由和 SSE 流式转发，不含审核业务逻辑
+- **aix-py** 是当前生产环境使用的审核引擎，基于 LangGraph StateGraph
+- **maycur-ai-audit** 是 TypeScript 新实现，可能尚未上线
+- 用户说"审核 agent"时，指的是 **aix-py**，不是 maycur-ai-audit
+
+### aix-py 审核 Pipeline 节点映射
+
+核心文件：`app/graphs/ai_audit/audit_graph.py`
+
+| Langfuse 观察名 | 函数 | 行号 | LLM | 作用 |
+|---|---|---|---|---|
+| `dispatch_expense` | `dispatch_expense()` | :146 | ❌ | 路由汇聚点 |
+| **`data_cleaning`** | `data_cleaning()` | :244 | ✅ | LLM 提取字段 + 附件 OCR (GLM-4.6V) |
+| `tool_enrichment` | `tool_enrichment_node()` | :343 | ✅ | 路由判断 + ReAct Agent |
+| **`audit_one`** | `audit_one()` | :472 | ✅ | 逐条规则审核 PASS/FAIL |
+| `collect_audit_results` | `collect_audit_results()` | :560 | ❌ | 同步屏障 |
+| `fetch_validate_details` | `fetch_validate_details()` | :565 | ❌ | 合并智能校验+AI审核结果 |
+| **`approval_expense_opinion`** | `approval_expense_opinion()` | :650 | ✅ | LLM 生成最终审核意见 |
+| `emit_final_state` | `emit_final_state()` | :676 | ❌ | 发送最终结果 |
+
+辅助文件：
+- `app/graphs/ai_audit/audit_utils.py` — 附件多模态提取 (`extract_attachments_to_form_data`)
+- `app/graphs/ai_audit/audit_base.py` — 规则分类描述
+- `app/core/utils/rule_utils.py` — 规则文本/参数构建
+
+### Langfuse Trace → 代码排查五步法
+
+1. **获取 Trace 全貌**: 列出所有 observations，构建 parent_id 调用树
+2. **定位关键节点**: 找最终结果节点、失败节点、低置信度节点
+3. **映射到代码**: 观察名 = `@agent_node(node_name="nodes.audit.xxx")` 中的 node_name
+4. **分析数据流**: 从 audit_one 的 input 往上追 data_cleaning → extract_attachments_to_form_data
+5. **定位根因层级**:
+
+| 现象 | 根因层级 | 排查方向 |
+|------|---------|---------|
+| data_cleaning 未提取到字段 | LLM 提取问题 | 检查 prompt + 输入数据完整性 |
+| 附件 OCR 未返回水印 | 图片处理问题 | 检查 audit_utils.py URL 可达性 + OCR 模型 |
+| audit_one 误判 | LLM 判定问题 | 检查 prompt + 规则文本 + 输入数据 |
+| 字段本身为空 | 上游业务数据问题 | 检查 CAPI 返回的 formData |
+
+**核心原则**: AI 审核基于收到的数据做推理。如果上游数据缺失（如 OCR 未提取水印），AI 判定"无法验证"是合理的。**大多数"审核错误"其实是数据准备阶段的问题**，而非审核逻辑问题。
+
 ## 依赖
 
 - 外部 skill: `slser`、`langfuser`、`opser`、`gitlaber`
