@@ -15,7 +15,8 @@ copilot-skills/
 │   │   ├── bug-analyzer/   #   子 skill：集成 slser/langfuser/opser/gitlaber
 │   │   └── bug-fix/        #   子 skill：修复执行（待实现）
 │   ├── slser/              # 阿里云 SLS 日志查询 skill（原 sls-explorer）
-│   └── opser/              # Ops 平台部署信息查询 skill
+│   ├── opser/              # Ops 平台部署信息查询 skill
+│   └── apifoxer/           # Apifox 接口同步 skill
 ├── scripts/
 │   ├── install.py         # 安装脚本（其他用户使用）
 │   ├── deploy.py          # 部署脚本（开发者使用，复制到目标项目）
@@ -79,6 +80,7 @@ python scripts/install.py patent --link
 | **bug-killer** | "帮我定位这个 bug"、"分析这个异常"、"根因分析"、"排查问题" |
 | **slser** | "查日志"、"看日志"、"SLS"、"线上报错"、"日志分析" |
 | **opser** | "ops"、"部署信息"、"git分支"、"哪个分支"、"环境" |
+| **apifoxer** | "apifox"、"同步接口"、"上传接口"、"sync api" |
 | **skills-evolve** | "总结经验"、"更新 skill"、"经验沉淀"、"skill 进化" |
 
 ## 开发者指南
@@ -168,6 +170,7 @@ description: <一句话描述，用于触发匹配>
 | [bug-killer](skills/bug-killer/) | Bug 全链路分析（集成 slser/langfuser/opser/gitlaber） | bug-analyzer 已就绪 |
 | [slser](skills/slser/) | 阿里云 SLS 日志查询与分析 | 已就绪 |
 | [opser](skills/opser/) | Ops 平台部署信息查询（git 仓库/分支/版本） | 已就绪 |
+| [apifoxer](skills/apifoxer/) | Spring Boot 接口同步到 Apifox（OpenAPI spec import） | 已就绪 |
 
 ## 依赖
 
