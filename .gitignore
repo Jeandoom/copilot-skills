@@ -29,5 +29,8 @@ __pycache__/
 .claude/settings.json
 .claude/settings.local.json
 
+# Yuque API config (team token)
+.claude/yuque.json
+
 # Temporary debug files
 tmp_*.json
