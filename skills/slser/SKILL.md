@@ -18,7 +18,7 @@ description: 阿里云 SLS 日志查询与分析。通过自然语言查询线�
 
 使用本 skill 需要：
 
-1. 已运行 `python skills/sls-explorer/setup.py` 完成 MCP Server 配置
+1. 已运行 `python skills/slser/setup.py` 完成 MCP Server 配置
 2. 已重启 Claude Code 使 MCP Server 生效
 3. MCP 工具可用：`list_logstores`、`query_logs`、`analyze_errors`、`search_keyword`
 
@@ -26,7 +26,7 @@ description: 阿里云 SLS 日志查询与分析。通过自然语言查询线�
 
 ```
 ⚠️ SLS MCP Server 未检测到。请先运行配置脚本：
-  python skills/sls-explorer/setup.py
+  python skills/slser/setup.py
 然后重启 Claude Code。
 ```
 
