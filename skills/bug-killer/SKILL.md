@@ -1,70 +1,216 @@
 ---
 name: bug-killer
-description: Bug 分析与修复技能套件。集成服务日志(SLS)、LLM可观测性(Langfuse)、运行时代码(Ops)、源码(GitLab)进行全链路 bug 分析。bug, 缺陷, 异常, 报错, 崩溃, 排查问题, 根因分析, 问题定位, 线上报错
+description: Bug 全链路分析套件 — 集成 langfuser、slser、opser 进行日志采集和源码分析，自动创建上下文目录管理证据和报告。触发词：bug、报错、异常、traceId、排查、根因分析。
 ---
 
-# Bug Killer 套件
+# Bug Killer（Bug 分析套件）
 
-Bug 分析与修复的端到端流程编排器，集成四大可观测性与代码查询能力，按需调用子 skill 完成从分析到修复的全流程。
+端到端 Bug 分析编排器，自动创建上下文目录，协调 bug-analyzer 和 context-manager 完成从信息收集到报告生成的全流程。
 
 ## 触发条件
 
-- 用户报告了一个 bug 或异常行为
-- 用户要求排查、定位、分析、修复一个代码缺陷
-- 用户提到"bug"、"缺陷"、"异常"、"报错"、"崩溃"、"不工作"、"线上报错"
-- 用户提供了错误日志、堆栈信息、traceId 或异常描述
-- 用户提到"LLM 调用失败"、"模型超时"、"服务报错"
-
-## 集成能力
-
-本套件集成了以下 skill，按需调度：
-
-| Skill | 用途 | 调用时机 |
-|-------|------|---------|
-| **slser** | 阿里云 SLS 服务日志查询 | 有服务名/错误关键词/需要查日志 |
-| **langfuser** | Langfuse LLM 调用链追踪 | 有 traceId/LLM 相关问题 |
-| **opser** | Ops 平台部署信息查询 | 需要确认线上环境部署版本 |
-| **gitlaber** | GitLab 源码查看与提交历史 | 需要查看/分析源码 |
-
-**关键集成点**：SLS 与 Langfuse 共享同一个 traceId，可自动串联服务日志和 LLM 调用链。
+- 用户报告 bug、异常、报错、崩溃
+- 用户要求排查问题、根因分析、定位缺陷
+- 提供了错误日志、堆栈信息、traceId
+- 提到"线上报错"、"服务异常"、"LLM 调用失败"
 
 ## 输入
 
-- **必须**: bug 的描述或现象说明
-- **可选**: 错误日志、堆栈信息、traceId、复现步骤、相关代码片段、环境名、项目名
+- **必须**：bug 描述（现象、错误信息、traceId 等至少一项）
+- **可选**：bug 上下文目录路径（断点续查时提供）
 
-## 流程
+## 前置条件
 
-根据用户意图选择执行路径：
+- 以下 skill 至少有一个可用：langfuser、slser
+- git 可用（用于代码拉取）
 
-### 路径 A：仅分析（默认）
+## 编排流程（8 步）
 
-用户说"分析这个 bug"、"帮我排查"、"定位问题"：
+```
+用户报告 bug
+    │
+    ① 解析输入
+    │
+    ② context-manager: create_context()
+    │
+    ③ bug-analyzer: 信息收集 + 日志采集
+    │
+    ④ context-manager: confirm_environment()
+    │
+    ⑤ context-manager: fetch_repos()
+    │
+    ⑥ bug-analyzer: 源码分析
+    │
+    ⑦ context-manager: generate_report("analysis")
+    │
+    ⑧ bug-fix: 修复（如有）
+```
 
-1. 调用 `bug-killer/bug-analyzer` 执行全链路分析
-2. 输出分析报告
+---
 
-### 路径 B：分析 + 修复
+### 步骤 ①：解析输入
 
-用户说"帮我修复这个 bug"、"排查并修复"：
+从用户输入中提取：
+- Bug 描述（现象）
+- traceId / sessionId
+- 错误消息、堆栈信息
+- 服务名、时间范围
+- 是否有指定的 bug 目录（断点续查）
 
-1. 调用 `bug-killer/bug-analyzer` 执行全链路分析
-2. 将分析报告传递给 `bug-killer/bug-fix` 执行修复（当前未实现，提示用户）
+**判断用户意图**：
+- "分析这个 bug" / "帮我查一下" → 仅分析（步骤 ①-⑦）
+- "修复这个 bug" → 分析 + 修复（步骤 ①-⑧）
+- "继续分析 xxx" + 目录路径 → 断点续查
 
-### 路径 C：指定子阶段
+**断点续查**：
+如果用户指定了已有 bug 目录，调用 `context-manager.resume_context(bug_dir_path)` 读取进度，从断点继续。
 
-用户只要求执行特定操作（如"查一下这个 traceId 的日志"）：
+---
 
-- 直接调用对应的外部 skill（slser/langfuser/opser/gitlaber）
-- 不经过 bug-analyzer 流程
+### 步骤 ②：创建上下文
 
-**用户可在任意阶段暂停、跳过、或重新执行。**
+调用 `bug-killer/context-manager` 的 `create_context` 操作：
+1. 从 bug 描述提取关键词生成目录名
+2. 创建 `bugs/bug-{date}-{slug}/` 目录
+3. 创建 context.json
+4. 创建 evidence/ 和 repos/ 子目录
+5. 调用 `context-manager.update_status("collect")`
+
+---
+
+### 步骤 ③：信息收集 + 日志采集
+
+调用 `bug-killer/bug-analyzer` 的阶段 1-2：
+1. 解析输入，提取结构化信息
+2. 根据输入选择日志采集路径（A/B/C/D）
+3. 执行 langfuser/slser 查询
+4. 将原始证据数据通过 `context-manager.save_evidence()` 保存
+5. 调用 `context-manager.update_status("logs")`
+
+**从 trace 数据中提取环境信息**，传递给步骤 ④。
+
+---
+
+### 步骤 ④：环境确认
+
+调用 `bug-killer/context-manager` 的 `confirm_environment` 操作：
+1. 接收步骤 ③ 提取的环境信息
+2. 自动推断环境（trace metadata → opser → 询问用户）
+3. 确认涉及的项目、git 仓库地址、分支
+4. 更新 context.json 的 projects 和 environment
+5. 调用 `context-manager.update_status("env")`
+
+**环境推断逻辑**：
+- 从 Langfuse trace metadata `resourceAttributes.langfuse.environment` 提取 → 直接使用
+- 从 SLS 日志提取环境标识 → 直接使用
+- 调用 opser 查询部署信息 → 获取项目+分支
+- 以上均无 → AskUserQuestion 向用户确认
+
+---
+
+### 步骤 ⑤：代码拉取
+
+调用 `bug-killer/context-manager` 的 `fetch_repos` 操作：
+1. 读取 context.json 中的 projects 列表
+2. 对每个项目执行 git clone（或 git pull）
+3. 记录 commit hash
+4. 可选：初始化 codegraph
+5. 调用 `context-manager.update_status("fetch")`
+
+**失败处理**：
+- 仓库/分支不存在 → 询问用户确认
+- 网络问题 → 跳过，使用 gitlaber 远程查看作为 fallback
+
+---
+
+### 步骤 ⑥：源码分析
+
+调用 `bug-killer/bug-analyzer` 的阶段 4-5：
+1. 优先使用本地 repos/ 代码（Read/codegraph）
+2. Fallback 到 gitlaber 远程查看
+3. 定位根因 → 分析数据流 → 确认根因链
+4. 提出解决方案
+5. 调用 `context-manager.update_status("analyze")`
+
+**代码路径映射**：
+- 本地代码：`bugs/{bug_id}/repos/{project}/{file_path}`
+- codegraph 查询时需指定 `projectPath` 指向 repos/ 下的项目目录
+
+---
+
+### 步骤 ⑦：生成分析报告
+
+调用 `bug-killer/context-manager` 的 `generate_report("analysis", data)` 操作：
+1. 整合 context.json 中的环境/项目信息
+2. 整合 bug-analyzer 的分析结论
+3. 按模板填充 01-问题分析报告.md
+4. 保存到 bug 目录
+5. 调用 `context-manager.update_status("report")`
+6. 向用户展示报告摘要
+
+**报告必须包含**：
+- 问题概述
+- 环境信息（PROD/UAT/SIT + 推断来源）
+- 涉及项目（项目名、Git 仓库、分支、Commit）
+- 证据（Langfuse trace + SLS 日志 + 其他）
+- 根因分析（文件:函数:行号、根因链、数据流）
+- 建议解决方案（至少 1 个推荐方案 + 备选）
+- 置信度
+
+---
+
+### 步骤 ⑧：修复（如有）
+
+如果用户要求修复：
+1. 调用 `bug-killer/bug-fix` 执行修复
+2. 调用 `context-manager.generate_report("fix", data)` 生成 02-修复报告.md
+3. 调用 `context-manager.update_status("fix_report")`
+
+如果用户只要求分析，到此结束。
+
+---
+
+## 经验教训
+
+### 流程优化
+
+1. **Langfuse trace 分析路径**：先构建调用树（用 parent_observation_id 建父子关系），再找 ERROR/失败节点，最后深入看 input/output。不要逐个遍历所有 observations
+2. **Windows 编码**：Langfuse 查询必须用 `python -X utf8 -c "..."` + `sys.stdout.reconfigure(encoding='utf-8')`，否则中文输出 GBK 报错
+3. **步骤 ⑤ 灵活处理**：如果本地已有代码仓库（如 `e:/PyCharmProjects/aix-py/`）且分支正确，可跳过 git clone 直接使用本地代码，避免重复拉取
+4. **opser 依赖**：确保 opser skill 已全局安装（`cp -r skills/opser ~/.claude/skills/opser`），否则环境确认步骤会中断
+5. **Langfuse SDK 踩坑**：
+   - `trace.get()` 参数名是 `trace_id` 不是 `id`
+   - `from_timestamp`/`to_timestamp` 必须传 datetime 对象不能传字符串
+   - `trace.list()` 返回的 observations 是 ID 字符串不是对象，必须用 `trace.get()` 获取完整数据
+
+### 根因分析技巧
+
+1. **同类模式搜索**：找到根因后，必须 `grep` 搜索同文件中所有类似的调用模式。一个地方出错通常意味着其他地方有同样的隐患。案例：`result.get("data")` 不读 `result.get("error")` 在 5 处调用中同时存在
+2. **错误信息是线索**：用户看到的错误信息（如 "None"）往往不是根因，而是错误处理代码的产物。追踪这个错误字符串到源码，就能定位出错的处理逻辑
+3. **LLM agent 的错误传播**：LangGraph agent 中，工具返回的错误会经过 LLM evaluator 放大/改写。需要在 trace 中找到原始工具返回（MCP SPAN），而不是 LLM 生成的评估文本
+4. **MCP 响应结构**：MCP 工具失败时返回 `{"success": false, "error": "..."}` 没有 `data` key。代码如果只 `get("data")` 就会拿到 None。这是最常见的 MCP 错误处理 bug
+
+### 报告要求
+
+- 问题分析报告必须包含 **建议解决方案**，不能只有分析没有方案
+- 必须记录 **涉及项目、环境、git 分支**（通过 opser 确认），不能只有代码行号
+- 必须记录 **同类隐患**（全局搜索同类模式的结果）
+
+---
+
+## 用户可在任意步骤暂停
+
+暂停后可通过指定 bug 目录路径恢复上下文继续分析。
 
 ## 输出
 
-根据执行的路径输出对应结果。路径 A 输出完整的 bug 分析报告（见 bug-analyzer 输出格式）。
+- `bugs/bug-{date}-{slug}/01-问题分析报告.md` — 必有
+- `bugs/bug-{date}-{slug}/02-修复报告.md` — 如执行修复
+- `bugs/bug-{date}-{slug}/evidence/` — 证据文件
+- `bugs/bug-{date}-{slug}/repos/` — 拉取的代码
 
 ## 依赖
 
-- 子 skill: `bug-analyzer`、`bug-fix`（暂未实现）
-- 外部 skill: `slser`、`langfuser`、`opser`、`gitlaber`
+- 子 skill：`context-manager`、`bug-analyzer`、`bug-fix`
+- 数据源 skill：langfuser、slser、opser（由 bug-analyzer 间接使用）
+- 工具：Bash（git）、Write、Read、codegraph（可选）
