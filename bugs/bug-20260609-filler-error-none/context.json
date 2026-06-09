@@ -1,0 +1,28 @@
+{
+  "id": "bug-20260609-filler-error-none",
+  "created_at": "2026-06-09T11:00:00+08:00",
+  "description": "smart-filler-v2 create_preconsume 错误信息丢失，用户看到'单据保存失败: None'而非实际错误原因",
+  "projects": [
+    {
+      "name": "aix-py",
+      "repo_url": "https://jihulab.com/maycur/maycur-llm/aix-py.git",
+      "branch": "master",
+      "commit": "",
+      "local_path": "repos/aix-py",
+      "deploy_time": "2026-06-05T16:03:26"
+    },
+    {
+      "name": "maycur-agentic-base",
+      "repo_url": "https://jihulab.com/maycur/maycur-llm/maycur-agentic-base.git",
+      "branch": "master",
+      "commit": "",
+      "local_path": "repos/maycur-agentic-base",
+      "deploy_time": "2026-06-05T16:03:26"
+    }
+  ],
+  "environment": "PROD",
+  "environment_source": "Langfuse trace metadata resourceAttributes.langfuse.environment + opser confirmed master branch",
+  "trace_ids": ["137ff430c0f582a471a73e47cb039490"],
+  "status": "analyzed",
+  "steps_completed": ["collect", "logs", "env", "fetch", "analyze", "report"]
+}
