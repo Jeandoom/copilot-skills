@@ -32,6 +32,9 @@ __pycache__/
 # Yuque API config (team token)
 .claude/yuque.json
 
+# Skills push context (cloned repos, not project code)
+skills-context/repos/
+
 # Temporary debug files
 tmp_*.json
 bugs/
