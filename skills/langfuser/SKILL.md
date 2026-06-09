@@ -19,7 +19,7 @@ description: Langfuse LLM 可观测性查询与分析。通过 trace 追踪、se
 
 使用本 skill 需要：
 
-1. 已运行 `python skills/langfuser/setup.py` 完成配置
+1. 已运行 `python <skill-dir>/scripts/setup.py` 完成配置
 2. `langfuse` Python SDK 已安装（首次使用时自动安装）
 3. config.json 中有有效的凭据
 
@@ -232,7 +232,7 @@ description: Langfuse LLM 可观测性查询与分析。通过 trace 追踪、se
 
 ## 通用交互规则
 
-1. **首次使用**: 先检查 config.json 和 SDK 可用性，不可用则提示运行 setup.py
+1. **首次使用**: 先检查 config.json 和 SDK 可用性，不可用则提示运行 scripts/setup.py
 2. **时间范围**: 默认最近 1 小时，每次查询前确认或提示
 3. **禁止自主扩大范围**: 查询无结果或结果过少时，**不得自主扩大搜索范围**（包括但不限于：扩大时间范围、放宽关键字、切换 environment、调整过滤条件）。必须先向用户说明情况，提出扩大范围的建议，**等用户确认后再执行**。
 4. **结果分页**: 大量结果展示 Top 20，提示用户可查看更多
@@ -248,7 +248,7 @@ description: Langfuse LLM 可观测性查询与分析。通过 trace 追踪、se
 ## 依赖
 
 - Python SDK: `langfuse`（pip install langfuse）
-- 配置: `skills/langfuser/config.json`（通过 setup.py 配置）
+- 配置: `skills/langfuser/config.json`（通过 scripts/setup.py 配置）
 - 无前置 skill 依赖（可独立使用）
 
 ## SDK 踩坑记录（自托管 Langfuse）

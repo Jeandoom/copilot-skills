@@ -2,7 +2,7 @@
 """Langfuser 配置工具 — 交互式收集 Langfuse 配置并写入 config.json。
 
 用法:
-    python skills/langfuser/setup.py
+    python skills/langfuser/scripts/setup.py
 """
 
 import json
@@ -11,7 +11,7 @@ import platform
 import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-CONFIG_FILE = os.path.join(SCRIPT_DIR, "config.json")
+CONFIG_FILE = os.path.join(os.path.dirname(SCRIPT_DIR), "config.json")
 
 DEFAULTS = {
     "langfuse_public_key": "",
