@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import shutil
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILLS_DIR = REPO_ROOT / "skills"
@@ -68,3 +69,62 @@ def default_scope(platform: str) -> str | None:
     if cfg is None:
         raise ValueError(f"未知平台: {platform}")
     return None if cfg["user_supported"] else "project"
+
+
+def _ignore_sensitive(_src, names):
+    return [n for n in names if n in SENSITIVE]
+
+
+def _copy_skill_dir(src: Path, dest: Path) -> None:
+    """整目录复制(排除敏感文件);目标已存在则先清。"""
+    if dest.exists() or dest.is_symlink():
+        if dest.is_symlink() or dest.is_file():
+            dest.unlink()
+        else:
+            shutil.rmtree(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(src, dest, ignore=_ignore_sensitive)
+
+
+def install_user_level(skill: dict, platform: str, repo_root: Path, link: bool = False) -> Path:
+    """用户级(claude/codex):复制(或软链)整个 skill 目录到 ~/.<agent>/skills/<rel>。"""
+    skills_dir = repo_root / "skills"
+    dest_root = Path.home() / f".{platform}" / "skills"
+    rel = skill["dir"].relative_to(skills_dir)
+    dest = dest_root / rel
+    if link:
+        try:
+            if dest.exists() or dest.is_symlink():
+                (dest.unlink() if dest.is_symlink() else shutil.rmtree(dest))
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.symlink_to(skill["dir"])
+            return dest
+        except OSError:
+            print(f"  ⚠️ 软链失败(Windows 需开发者模式),回退为复制: {dest}")
+    _copy_skill_dir(skill["dir"], dest)
+    return dest
+
+
+def install_project_level(skill: dict, platform: str, project: Path, repo_root: Path) -> list[Path]:
+    """项目级安装。返回写入的路径列表。"""
+    cfg = PLATFORMS[platform]
+    name = skill["name"]
+    written: list[Path] = []
+
+    if cfg["family"] == "skill":  # claude/codex
+        rel = skill["dir"].relative_to(repo_root / "skills")
+        dest = project / cfg["proj_skills_subdir"] / rel
+        _copy_skill_dir(skill["dir"], dest)
+        written.append(dest)
+    else:  # cursor/qoder
+        rule_dir = project / cfg["rule_subdir"]
+        rule_dir.mkdir(parents=True, exist_ok=True)
+        rule_path = rule_dir / f"{name}{cfg['ext']}"
+        rule_path.write_text(render_rule(skill, f"./scripts/{name}"), encoding="utf-8")
+        written.append(rule_path)
+        scripts_src = skill["dir"] / "scripts"
+        if scripts_src.is_dir():
+            scripts_dest = project / "scripts" / name
+            _copy_skill_dir(scripts_src, scripts_dest)
+            written.append(scripts_dest)
+    return written

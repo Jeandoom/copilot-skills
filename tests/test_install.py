@@ -74,3 +74,42 @@ def test_default_scope_ask_for_claude_codex():
 def test_default_scope_project_for_cursor_qoder():
     assert install.default_scope("cursor") == "project"
     assert install.default_scope("qoder") == "project"
+
+
+def test_install_user_level_copies_skill_dir_excluding_sensitive(sample_repo: Path, monkeypatch):
+    fake_home = sample_repo / "home"
+    fake_home.mkdir()
+    monkeypatch.setattr(install.Path, "home", staticmethod(lambda: fake_home))
+
+    skill = install.parse_skill_md(sample_repo / "skills" / "jenkinser" / "SKILL.md")
+    dest = install.install_user_level(skill, "claude", repo_root=sample_repo, link=False)
+    assert (dest / "SKILL.md").is_file()
+    assert (dest / "scripts" / "jenkinser.py").is_file()      # 脚本随行
+    assert not (dest / "scripts" / "config.json").exists()    # 敏感文件排除
+
+
+def test_install_project_level_rule_copies_scripts_relative(sample_repo: Path):
+    skill = install.parse_skill_md(sample_repo / "skills" / "jenkinser" / "SKILL.md")
+    project = sample_repo / "myapp"
+    written = install.install_project_level(skill, "qoder", project, repo_root=sample_repo)
+    rule = project / ".qoder" / "rules" / "jenkinser.md"
+    assert rule.is_file()
+    assert "./scripts/jenkinser/jenkinser.py" in rule.read_text(encoding="utf-8")
+    assert (project / "scripts" / "jenkinser" / "jenkinser.py").is_file()
+    assert not (project / "scripts" / "jenkinser" / "config.json").exists()  # 排敏
+    assert rule in written
+
+
+def test_install_project_level_no_scripts_only_rule(sample_repo: Path):
+    skill = install.parse_skill_md(sample_repo / "skills" / "skills-push" / "SKILL.md")
+    project = sample_repo / "myapp"
+    install.install_project_level(skill, "cursor", project, repo_root=sample_repo)
+    assert (project / ".cursor" / "rules" / "skills-push.mdc").is_file()
+    assert not (project / "scripts").is_dir()  # 无 scripts 不创建
+
+
+def test_install_project_level_codex_copies_skill_dir(sample_repo: Path):
+    skill = install.parse_skill_md(sample_repo / "skills" / "jenkinser" / "SKILL.md")
+    project = sample_repo / "myapp"
+    install.install_project_level(skill, "codex", project, repo_root=sample_repo)
+    assert (project / ".codex" / "skills" / "jenkinser" / "SKILL.md").is_file()
