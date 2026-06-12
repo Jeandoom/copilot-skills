@@ -97,6 +97,7 @@ def install_user_level(skill: dict, platform: str, repo_root: Path, link: bool =
             if dest.exists() or dest.is_symlink():
                 (dest.unlink() if dest.is_symlink() else shutil.rmtree(dest))
             dest.parent.mkdir(parents=True, exist_ok=True)
+            # 软链共享整个源目录;敏感文件排除仅在复制路径生效,软链不适用
             dest.symlink_to(skill["dir"])
             return dest
         except OSError:

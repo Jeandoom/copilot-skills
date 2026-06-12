@@ -113,3 +113,14 @@ def test_install_project_level_codex_copies_skill_dir(sample_repo: Path):
     project = sample_repo / "myapp"
     install.install_project_level(skill, "codex", project, repo_root=sample_repo)
     assert (project / ".codex" / "skills" / "jenkinser" / "SKILL.md").is_file()
+
+
+def test_install_project_level_idempotent_overwrite(sample_repo: Path):
+    """重复安装到同一目标必须干净覆盖(覆盖 dest 清理路径),敏感文件仍排除。"""
+    skill = install.parse_skill_md(sample_repo / "skills" / "jenkinser" / "SKILL.md")
+    project = sample_repo / "myapp"
+    install.install_project_level(skill, "qoder", project, repo_root=sample_repo)
+    install.install_project_level(skill, "qoder", project, repo_root=sample_repo)  # 第二次走清理路径
+    assert (project / ".qoder" / "rules" / "jenkinser.md").is_file()
+    assert (project / "scripts" / "jenkinser" / "jenkinser.py").is_file()
+    assert not (project / "scripts" / "jenkinser" / "config.json").exists()
