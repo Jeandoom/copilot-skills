@@ -124,3 +124,29 @@ def test_install_project_level_idempotent_overwrite(sample_repo: Path):
     assert (project / ".qoder" / "rules" / "jenkinser.md").is_file()
     assert (project / "scripts" / "jenkinser" / "jenkinser.py").is_file()
     assert not (project / "scripts" / "jenkinser" / "config.json").exists()
+
+
+def test_no_bom_written(sample_repo: Path):
+    skill = install.parse_skill_md(sample_repo / "skills" / "jenkinser" / "SKILL.md")
+    project = sample_repo / "myapp"
+    install.install_project_level(skill, "qoder", project, repo_root=sample_repo)
+    raw = (project / ".qoder" / "rules" / "jenkinser.md").read_bytes()
+    assert not raw.startswith(b"\xef\xbb\xbf")  # 无 UTF-8 BOM
+
+
+def test_cli_list_prints_skills(sample_repo: Path, capsys, monkeypatch):
+    monkeypatch.setattr(install, "REPO_ROOT", sample_repo)
+    monkeypatch.setattr(install, "SKILLS_DIR", sample_repo / "skills")
+    rc = install.main(["--list"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "jenkinser" in out and "skills-push" in out
+
+
+def test_cli_dry_run_no_write(sample_repo: Path, capsys, monkeypatch):
+    monkeypatch.setattr(install, "REPO_ROOT", sample_repo)
+    monkeypatch.setattr(install, "SKILLS_DIR", sample_repo / "skills")
+    rc = install.main(["jenkinser", "--target", "qoder", "--scope", "project",
+                       "--project", str(sample_repo / "myapp"), "--dry-run"])
+    assert rc == 0
+    assert not (sample_repo / "myapp").exists()  # dry-run 不落盘

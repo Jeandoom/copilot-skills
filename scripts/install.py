@@ -5,8 +5,10 @@
 """
 from __future__ import annotations
 
-from pathlib import Path
+import argparse
 import shutil
+import sys
+from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILLS_DIR = REPO_ROOT / "skills"
@@ -129,3 +131,73 @@ def install_project_level(skill: dict, platform: str, project: Path, repo_root: 
             _copy_skill_dir(scripts_src, scripts_dest)
             written.append(scripts_dest)
     return written
+
+
+def _pick_scope(platform: str, scope: str | None) -> str:
+    """决定某平台的安装级别。scope 为 None 时按平台默认(claude/codex 交互问)。"""
+    default = default_scope(platform)
+    if default is not None:
+        return default
+    if scope in ("user", "project"):
+        return scope
+    while True:
+        ans = input(f"  {platform}: 安装级别 [u]ser(~/.{platform}/skills) 还是 [p]roject(项目内)? ").strip().lower()
+        if ans in ("u", "user"):
+            return "user"
+        if ans in ("p", "project"):
+            return "project"
+        print("    请输入 u 或 p")
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description="多 Agent skill 安装器")
+    p.add_argument("skill", nargs="?", help="要安装的 skill 名(不传则 --list 或 --all)")
+    p.add_argument("--target", choices=["claude", "codex", "cursor", "qoder", "all"], default="all")
+    p.add_argument("--scope", choices=["user", "project"], default=None,
+                   help="claude/codex 可选;cursor/qoder 固定 project")
+    p.add_argument("--project", help="项目级安装的目标工作项目目录")
+    p.add_argument("--all", action="store_true", help="安装全部 skill")
+    p.add_argument("--link", action="store_true", help="用户级用软链(开发模式)")
+    p.add_argument("--list", action="store_true", help="列出可装 skill")
+    p.add_argument("--dry-run", action="store_true", help="只打印不落盘")
+    args = p.parse_args(argv)
+
+    parsed = [parse_skill_md(s) for s in discover_skills(REPO_ROOT)]
+
+    if args.list or (not args.skill and not args.all):
+        print("可装 skill:")
+        for s in parsed:
+            print(f"  - {s['name']}: {s['description'][:60]}")
+        return 0
+
+    targets = ["claude", "codex", "cursor", "qoder"] if args.target == "all" else [args.target]
+
+    if args.all:
+        selected = parsed
+    else:
+        selected = [s for s in parsed if s["name"] == args.skill or s["dir"].name == args.skill]
+        if not selected:
+            print(f"❌ 未找到 skill: {args.skill}")
+            return 1
+
+    for skill in selected:
+        for plat in targets:
+            scope = _pick_scope(plat, args.scope)
+            if scope == "project" and not args.project:
+                print(f"❌ {plat} 项目级安装需要 --project <dir>")
+                return 1
+            if args.dry_run:
+                where = f" @ {args.project}" if scope == "project" else ""
+                print(f"[dry-run] {skill['name']} → {plat} ({scope}){where}")
+                continue
+            if scope == "user":
+                dest = install_user_level(skill, plat, REPO_ROOT, link=args.link)
+                print(f"✅ {skill['name']} → {plat} 用户级: {dest}")
+            else:
+                written = install_project_level(skill, plat, Path(args.project), REPO_ROOT)
+                print(f"✅ {skill['name']} → {plat} 项目级: {', '.join(str(w) for w in written)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
