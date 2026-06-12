@@ -120,14 +120,15 @@ def install_project_level(skill: dict, platform: str, project: Path, repo_root: 
         _copy_skill_dir(skill["dir"], dest)
         written.append(dest)
     else:  # cursor/qoder
+        flat = name.replace("/", "-")  # 嵌套 skill 名(如 bug-killer/bug-analyzer)含 "/",扁平化为文件名/目录名
         rule_dir = project / cfg["rule_subdir"]
         rule_dir.mkdir(parents=True, exist_ok=True)
-        rule_path = rule_dir / f"{name}{cfg['ext']}"
-        rule_path.write_text(render_rule(skill, f"./scripts/{name}"), encoding="utf-8")
+        rule_path = rule_dir / f"{flat}{cfg['ext']}"
+        rule_path.write_text(render_rule(skill, f"./scripts/{flat}"), encoding="utf-8")
         written.append(rule_path)
         scripts_src = skill["dir"] / "scripts"
         if scripts_src.is_dir():
-            scripts_dest = project / "scripts" / name
+            scripts_dest = project / "scripts" / flat
             _copy_skill_dir(scripts_src, scripts_dest)
             written.append(scripts_dest)
     return written

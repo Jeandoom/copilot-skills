@@ -126,6 +126,26 @@ def test_install_project_level_idempotent_overwrite(sample_repo: Path):
     assert not (project / "scripts" / "jenkinser" / "config.json").exists()
 
 
+def test_install_project_level_nested_slash_name(tmp_path: Path):
+    """skill name 含 "/"(如 bug-killer/bug-analyzer)时,规则文件名/脚本目录必须扁平化,不能崩溃。"""
+    sk = tmp_path / "skills" / "bug-killer" / "bug-analyzer"
+    (sk / "scripts").mkdir(parents=True)
+    (sk / "scripts" / "tool.py").write_text("print(1)", encoding="utf-8")
+    (sk / "SKILL.md").write_text(
+        "---\nname: bug-killer/bug-analyzer\ndescription: analyze\n---\n\n"
+        "python <skill-dir>/scripts/tool.py\n",
+        encoding="utf-8",
+    )
+    project = tmp_path / "myapp"
+    install.install_project_level(
+        install.parse_skill_md(sk / "SKILL.md"), "qoder", project, repo_root=tmp_path
+    )
+    assert (project / ".qoder" / "rules" / "bug-killer-bug-analyzer.md").is_file()
+    assert (project / "scripts" / "bug-killer-bug-analyzer" / "tool.py").is_file()
+    rule = (project / ".qoder" / "rules" / "bug-killer-bug-analyzer.md").read_text(encoding="utf-8")
+    assert "./scripts/bug-killer-bug-analyzer/tool.py" in rule
+
+
 def test_no_bom_written(sample_repo: Path):
     skill = install.parse_skill_md(sample_repo / "skills" / "jenkinser" / "SKILL.md")
     project = sample_repo / "myapp"
