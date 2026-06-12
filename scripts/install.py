@@ -13,6 +13,14 @@ SKILLS_DIR = REPO_ROOT / "skills"
 # 拷贝时排除的敏感文件名
 SENSITIVE = {"config.json", "env-config.json", ".env", "credentials.json"}
 
+# 平台配置: family=skill(直接用 SKILL.md) | rule(渲染规则文件)
+PLATFORMS = {
+    "claude": {"family": "skill", "user_supported": True,  "proj_skills_subdir": ".claude/skills"},
+    "codex":  {"family": "skill", "user_supported": True,  "proj_skills_subdir": ".codex/skills"},
+    "cursor": {"family": "rule",  "user_supported": False, "rule_subdir": ".cursor/rules", "ext": ".mdc"},
+    "qoder":  {"family": "rule",  "user_supported": False, "rule_subdir": ".qoder/rules",  "ext": ".md"},
+}
+
 
 def discover_skills(root: Path) -> list[Path]:
     """递归发现 root/skills 下所有 SKILL.md(精确小写),按路径排序。"""
@@ -43,3 +51,20 @@ def parse_skill_md(path: Path) -> dict:
         "body": body,
         "dir": path.parent,
     }
+
+
+def render_rule(skill: dict, scripts_rel: str) -> str:
+    """把 skill 渲染成 Cursor/Qoder 规则文本。
+    - frontmatter: description(原样) + alwaysApply:false;丢弃 name。
+    - 正文: <skill-dir> 替换为 scripts_rel。
+    """
+    body = skill["body"].replace("<skill-dir>", scripts_rel)
+    return f"---\ndescription: {skill['description']}\nalwaysApply: false\n---\n\n{body}"
+
+
+def default_scope(platform: str) -> str | None:
+    """返回该平台的默认安装级别;None 表示需询问用户(claude/codex)。"""
+    cfg = PLATFORMS.get(platform)
+    if cfg is None:
+        raise ValueError(f"未知平台: {platform}")
+    return None if cfg["user_supported"] else "project"

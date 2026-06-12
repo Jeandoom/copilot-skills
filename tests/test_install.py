@@ -53,3 +53,24 @@ def test_parse_skill_md_name_fallback(tmp_path: Path):
     p.write_text("---\ndescription: x\n---\n\nbody\n", encoding="utf-8")
     parsed = install.parse_skill_md(p)
     assert parsed["name"] == "my-skill"
+
+
+def test_render_rule_remaps_frontmatter_and_path(sample_repo: Path):
+    skill = install.parse_skill_md(sample_repo / "skills" / "jenkinser" / "SKILL.md")
+    rule = install.render_rule(skill, "./scripts/jenkinser")
+    assert rule.startswith("---\n")
+    assert "description: Jenkins 部署" in rule
+    assert "alwaysApply: false" in rule
+    assert "name:" not in rule.split("---", 2)[1]  # 丢弃原 name 键
+    assert "<skill-dir>" not in rule
+    assert "./scripts/jenkinser/jenkinser.py" in rule
+
+
+def test_default_scope_ask_for_claude_codex():
+    assert install.default_scope("claude") is None
+    assert install.default_scope("codex") is None
+
+
+def test_default_scope_project_for_cursor_qoder():
+    assert install.default_scope("cursor") == "project"
+    assert install.default_scope("qoder") == "project"
