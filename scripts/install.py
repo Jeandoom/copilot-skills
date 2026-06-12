@@ -150,6 +150,11 @@ def _pick_scope(platform: str, scope: str | None) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Windows 控制台默认 GBK,emoji/中文会触发 UnicodeEncodeError;重配 stdout 为 utf-8
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except (AttributeError, OSError):
+        pass
     p = argparse.ArgumentParser(description="多 Agent skill 安装器")
     p.add_argument("skill", nargs="?", help="要安装的 skill 名(不传则 --list 或 --all)")
     p.add_argument("--target", choices=["claude", "codex", "cursor", "qoder", "all"], default="all")
