@@ -19,13 +19,14 @@ def discover_skills(root: Path) -> list[Path]:
     skills_root = root / "skills"
     if not skills_root.is_dir():
         return []
-    return sorted(p for p in skills_root.rglob("SKILL.md") if p.is_file() and p.name == "SKILL.md")
+    return sorted(p for p in skills_root.rglob("SKILL.md") if p.is_file())
 
 
 def parse_skill_md(path: Path) -> dict:
     """解析 SKILL.md → {name, description, body, dir}。frontmatter 仅支持单行 key: value。"""
     text = path.read_text(encoding="utf-8")
-    text = text.lstrip("﻿")  # 去 BOM
+    if text.startswith("﻿"):
+        text = text[1:]
     if not text.startswith("---"):
         raise ValueError(f"{path}: 缺少 frontmatter")
     parts = text.split("---", 2)

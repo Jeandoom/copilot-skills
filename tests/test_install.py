@@ -1,3 +1,4 @@
+import pytest
 from pathlib import Path
 from scripts import install
 
@@ -37,3 +38,18 @@ def test_parse_skill_md_description_with_colon(tmp_path: Path):
     p.write_text("---\nname: x\ndescription: A: B 触发词:c\n---\n\nb\n", encoding="utf-8")
     parsed = install.parse_skill_md(p)
     assert parsed["description"] == "A: B 触发词:c"
+
+
+def test_parse_skill_md_no_frontmatter(tmp_path: Path):
+    p = tmp_path / "SKILL.md"
+    p.write_text("# No frontmatter here\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="缺少 frontmatter"):
+        install.parse_skill_md(p)
+
+
+def test_parse_skill_md_name_fallback(tmp_path: Path):
+    (tmp_path / "skills" / "my-skill").mkdir(parents=True)
+    p = tmp_path / "skills" / "my-skill" / "SKILL.md"
+    p.write_text("---\ndescription: x\n---\n\nbody\n", encoding="utf-8")
+    parsed = install.parse_skill_md(p)
+    assert parsed["name"] == "my-skill"
