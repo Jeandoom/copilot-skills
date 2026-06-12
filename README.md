@@ -1,179 +1,69 @@
 # Copilot Skills
 
-Claude Code Skills 开发与版本控制仓库。集中管理自研和常用的 Skills，支持一键安装和快速分发。
+自研 Skills 集合,支持 Claude Code / Codex / Cursor / Qoder 一键安装。集中管理、版本控制、快速分发。
 
 ## 目录结构
 
 ```
 copilot-skills/
-├── skills/                 # Skill 源目录（版本控制主体）
-│   ├── gitlaber/           # GitLab 源码查询 skill（原 jihulab）
-│   ├── patent/             # 专利文档生成 skill
-│   ├── skills-collect/     # Skill 集成与更新工具
-│   ├── skills-evolve/      # 经验沉淀与 Skill 进化工具
-│   ├── bug-killer/         # Bug 全链路分析与修复套件
-│   │   ├── bug-analyzer/   #   子 skill：集成 slser/langfuser/opser/gitlaber
-│   │   └── bug-fix/        #   子 skill：修复执行（待实现）
-│   ├── slser/              # 阿里云 SLS 日志查询 skill（原 sls-explorer）
-│   ├── opser/              # Ops 平台部署信息查询 skill
-│   └── apifoxer/           # Apifox 接口同步 skill
-├── scripts/
-│   ├── install.py         # 安装脚本（其他用户使用）
-│   ├── deploy.py          # 部署脚本（开发者使用，复制到目标项目）
-│   └── ops.py             # Ops 平台 API 工具
-├── docs/
-│   └── superpowers/
-│       ├── specs/         # 设计文档
-│       └── plans/         # 实现计划
-└── .gitignore
+├── skills/            # Skill 源(SKILL.md + scripts/),版本控制主体
+│   ├── bug-killer/    # Bug 全链路分析套件(含 bug-analyzer/bug-fix/context-manager)
+│   ├── jenkinser/     # Jenkins 自动部署
+│   ├── langfuser/     # Langfuse 可观测性查询
+│   ├── opser/         # Ops 平台部署信息查询
+│   └── skills-push/   # Skill 远程部署工具
+├── scripts/install.py # 多 Agent 安装器
+└── docs/superpowers/  # 设计文档与实现计划
 ```
 
-## 快速开始
+## 安装
 
-### 克隆仓库
+前置:克隆到任意位置。
 
 ```bash
-git clone https://gitee.com/renkee/copilot-skills.git
-cd copilot-skills
+git clone https://gitee.com/renkee/copilot-skills.git ~/anywhere/copilot-skills
+cd ~/anywhere/copilot-skills
 ```
-
-### 安装 Skill
-
-**查看所有可用 skill：**
 
 ```bash
-python scripts/install.py --list
+python scripts/install.py --list                    # 列出可装 skill
+python scripts/install.py jenkinser                 # 交互式:选平台 + 级别
+python scripts/install.py --all                     # 全装
+python scripts/install.py jenkinser --target cursor --scope project --project ~/code/myapp
+python scripts/install.py jenkinser --target claude --scope user --link   # 开发软链
 ```
 
-**安装到用户级（推荐，所有项目可用）：**
+### 各平台说明
 
+| 平台 | 用户级 | 项目级 | 说明 |
+|---|---|---|---|
+| Claude Code | `~/.claude/skills/<name>/` | `<项目>/.claude/skills/<name>/` | 两种都支持,安装时询问 |
+| Codex | `~/.codex/skills/<name>/` | `<项目>/.codex/skills/<name>/` | 两种都支持;用户级有已知发现 bug,装完重启会话,不生效则用项目级 |
+| Cursor | — | `<项目>/.cursor/rules/<name>.mdc` | 仅项目级,规则 + 脚本落进项目,可 git 分享 |
+| Qoder | — | `<项目>/.qoder/rules/<name>.md` | 仅项目级,Model Decision 触发 |
+
+需要凭据的 skill(jenkinser/langfuser/opser)安装后运行:
 ```bash
-python scripts/install.py patent
+python <克隆目录>/skills/<name>/scripts/setup.py
 ```
-
-**安装到当前项目（仅本项目可用）：**
-
-```bash
-python scripts/install.py patent --project
-```
-
-**安装所有 skill：**
-
-```bash
-python scripts/install.py --all
-```
-
-**开发模式（符号链接，修改即时生效）：**
-
-```bash
-python scripts/install.py patent --link
-```
-
-### 安装后使用
-
-安装 skill 后，在 Claude Code 中直接使用对应的触发词即可自动调用：
-
-| Skill | 触发词示例 |
-|---|---|
-| **patent** | "写专利"、"专利文档"、"对比代码生成专利" |
-| **gitlaber** | "查看 jihulab 上的代码"、"查看提交记录"、"查看源码" |
-| **bug-killer** | "帮我定位这个 bug"、"分析这个异常"、"根因分析"、"排查问题" |
-| **slser** | "查日志"、"看日志"、"SLS"、"线上报错"、"日志分析" |
-| **opser** | "ops"、"部署信息"、"git分支"、"哪个分支"、"环境" |
-| **apifoxer** | "apifox"、"同步接口"、"上传接口"、"sync api" |
-| **skills-evolve** | "总结经验"、"更新 skill"、"经验沉淀"、"skill 进化" |
-
-## 开发者指南
-
-### 添加新 Skill
-
-1. 在 `skills/` 下创建目录：
-
-```bash
-mkdir skills/my-skill
-```
-
-2. 创建 `SKILL.md`（必须包含 frontmatter）：
-
-```markdown
----
-name: my-skill
-description: 一句话描述，用于触发匹配
----
-
-# My Skill
-
-## 触发条件
-- ...
-
-## 流程
-- ...
-```
-
-3. 验证部署脚本识别：
-
-```bash
-python scripts/deploy.py --list
-```
-
-4. 部署到目标项目测试：
-
-```bash
-python scripts/deploy.py my-skill /path/to/target-project
-```
-
-### SKILL.md 规范
-
-```markdown
----
-name: <skill-name>
-description: <一句话描述，用于触发匹配>
----
-
-# <Skill 名称>
-
-## 触发条件
-- 关键词/场景描述
-
-## 输入
-- 需要的信息
-
-## 流程
-- 执行步骤 checklist
-
-## 输出
-- 交付物格式
-
-## 依赖
-- 需要的工具和依赖的其他 skill
-```
-
-### 敏感文件管理
-
-以下文件名会被 `.gitignore` 和部署脚本自动跳过（不提交、不复制）：
-
-- `config.json` — 含 token/密钥
-- `env-config.json` — 环境配置
-- `.env` — 环境变量
-- `credentials.json` — 凭据文件
-
-如需在开发时保留本地配置，直接放在 `skills/<name>/` 下即可，不会被提交。
 
 ## 当前 Skills
 
-| Skill | 说明 | 状态 |
-|---|---|---|
-| [gitlaber](skills/gitlaber/) | GitLab 源码查询与代码拉取 | 已就绪 |
-| [patent](skills/patent/) | 代码对比 → 创新点识别 → 专利文档生成 | 已就绪 |
-| [skills-collect](skills/skills-collect/) | 自动化 skill 集成与更新（依赖收集+路径定制） | 已就绪 |
-| [skills-evolve](skills/skills-evolve/) | 经验沉淀与 Skill 进化（从会话提取知识→注入 SKILL.md） | 已就绪 |
-| [bug-killer](skills/bug-killer/) | Bug 全链路分析（集成 slser/langfuser/opser/gitlaber） | bug-analyzer 已就绪 |
-| [slser](skills/slser/) | 阿里云 SLS 日志查询与分析 | 已就绪 |
-| [opser](skills/opser/) | Ops 平台部署信息查询（git 仓库/分支/版本） | 已就绪 |
-| [apifoxer](skills/apifoxer/) | Spring Boot 接口同步到 Apifox（OpenAPI spec import） | 已就绪 |
+| Skill | 说明 | 触发词 | 状态 |
+|---|---|---|---|
+| bug-killer | Bug 全链路分析(集成 langfuser/slser/opser) | 定位 bug、根因分析、排查问题 | 已就绪 |
+| jenkinser | Jenkins 自动部署 | 部署、deploy、jenkins、构建、发布 | 已就绪 |
+| langfuser | Langfuse trace/session 查询分析 | 查 trace、追踪调用链、查 session | 已就绪 |
+| opser | Ops 平台部署信息查询 | ops、部署信息、哪个分支、环境 | 已就绪 |
+| skills-push | Skill 远程部署 | 推送 skill、部署 skill、push skill | 已就绪 |
+
+## 开发者
+
+新增 skill:在 `skills/` 下建目录,放 `SKILL.md`(含 frontmatter `name`/`description`)+ 可选 `scripts/`。`install.py` 递归自动发现,无需注册。敏感文件(`config.json`/`env-config.json`/`.env`/`credentials.json`)安装时自动排除。
+
+部署到分发库:用 `skills-push` skill(会自动引导多平台安装能力并重生成目标库 README)。
 
 ## 依赖
 
 - Python 3.8+
-- Claude Code（使用 skills 的目标环境）
-- 各 skill 可能有额外依赖，详见各自的 SKILL.md
+- 各 skill 额外依赖见各自 SKILL.md
