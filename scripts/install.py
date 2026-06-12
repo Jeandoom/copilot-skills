@@ -56,9 +56,9 @@ def parse_skill_md(path: Path) -> dict:
 def render_rule(skill: dict, scripts_rel: str) -> str:
     """把 skill 渲染成 Cursor/Qoder 规则文本。
     - frontmatter: description(原样) + alwaysApply:false;丢弃 name。
-    - 正文: <skill-dir> 替换为 scripts_rel。
+    - 正文: <skill-dir>/scripts 替换为 scripts_rel(项目级扁平布局:脚本拷到 <project>/scripts/<name>/)。
     """
-    body = skill["body"].replace("<skill-dir>", scripts_rel)
+    body = skill["body"].replace("<skill-dir>/scripts", scripts_rel)
     return f"---\ndescription: {skill['description']}\nalwaysApply: false\n---\n\n{body}"
 
 

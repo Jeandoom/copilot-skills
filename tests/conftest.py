@@ -12,7 +12,7 @@ def sample_repo(tmp_path: Path) -> Path:
     (jk / "scripts" / "config.json").write_text('{"secret": 1}', encoding="utf-8")
     (jk / "SKILL.md").write_text(
         "---\nname: jenkinser\ndescription: Jenkins 部署。触发词:部署、deploy、jenkins。\n---\n\n"
-        "# Jenkinser\n\npython <skill-dir>/jenkinser.py deploy\n",
+        "# Jenkinser\n\npython <skill-dir>/scripts/jenkinser.py deploy\n",
         encoding="utf-8",
     )
     sp = skills / "skills-push"
