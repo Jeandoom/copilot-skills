@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""多 Agent skill 安装器 —— Claude / Codex / Cursor / Qoder。
+
+任意位置 git clone 后从克隆目录运行;自动探测仓库根。
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SKILLS_DIR = REPO_ROOT / "skills"
+
+# 拷贝时排除的敏感文件名
+SENSITIVE = {"config.json", "env-config.json", ".env", "credentials.json"}
+
+
+def discover_skills(root: Path) -> list[Path]:
+    """递归发现 root/skills 下所有 SKILL.md(精确小写),按路径排序。"""
+    skills_root = root / "skills"
+    if not skills_root.is_dir():
+        return []
+    return sorted(p for p in skills_root.rglob("SKILL.md") if p.is_file() and p.name == "SKILL.md")
+
+
+def parse_skill_md(path: Path) -> dict:
+    """解析 SKILL.md → {name, description, body, dir}。frontmatter 仅支持单行 key: value。"""
+    text = path.read_text(encoding="utf-8")
+    text = text.lstrip("﻿")  # 去 BOM
+    if not text.startswith("---"):
+        raise ValueError(f"{path}: 缺少 frontmatter")
+    parts = text.split("---", 2)
+    fm = parts[1]
+    body = parts[2].lstrip("\n") if len(parts) > 2 else ""
+    meta: dict[str, str] = {}
+    for line in fm.splitlines():
+        if ":" in line:
+            k, _, v = line.partition(":")
+            meta[k.strip()] = v.strip()
+    return {
+        "name": meta.get("name") or path.parent.name,
+        "description": meta.get("description", ""),
+        "body": body,
+        "dir": path.parent,
+    }
