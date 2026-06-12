@@ -168,7 +168,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dry-run", action="store_true", help="只打印不落盘")
     args = p.parse_args(argv)
 
-    parsed = [parse_skill_md(s) for s in discover_skills(REPO_ROOT)]
+    parsed = []
+    for _s in discover_skills(REPO_ROOT):
+        try:
+            parsed.append(parse_skill_md(_s))
+        except ValueError as e:
+            print(f"⚠️ 跳过无效 SKILL.md: {e}", file=sys.stderr)
 
     if args.list or (not args.skill and not args.all):
         print("可装 skill:")
@@ -177,6 +182,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     targets = ["claude", "codex", "cursor", "qoder"] if args.target == "all" else [args.target]
+
+    # 非交互(管道/CI)且 claude/codex 需选级别但未给 --scope 时,避免 input() 卡死
+    if any(default_scope(t) is None for t in targets) and args.scope is None and not sys.stdin.isatty():
+        print("❌ 非交互环境下 claude/codex 安装需要 --scope user|project")
+        return 1
 
     if args.all:
         selected = parsed

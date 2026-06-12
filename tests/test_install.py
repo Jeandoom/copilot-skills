@@ -170,3 +170,30 @@ def test_cli_dry_run_no_write(sample_repo: Path, capsys, monkeypatch):
                        "--project", str(sample_repo / "myapp"), "--dry-run"])
     assert rc == 0
     assert not (sample_repo / "myapp").exists()  # dry-run 不落盘
+
+
+def test_cli_skips_malformed_skill(tmp_path: Path, capsys, monkeypatch):
+    """--list 遇到无 frontmatter 的 SKILL.md 应跳过+告警,不崩溃。"""
+    good = tmp_path / "skills" / "jenkinser"
+    good.mkdir(parents=True)
+    (good / "SKILL.md").write_text("---\nname: jenkinser\ndescription: x\n---\n\nb\n", encoding="utf-8")
+    bad = tmp_path / "skills" / "broken"
+    bad.mkdir(parents=True)
+    (bad / "SKILL.md").write_text("# no frontmatter here\n", encoding="utf-8")
+    monkeypatch.setattr(install, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(install, "SKILLS_DIR", tmp_path / "skills")
+    rc = install.main(["--list"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "jenkinser" in out
+    assert "broken" not in out  # 坏的被跳过
+
+
+def test_cli_noninteractive_requires_scope(tmp_path: Path, monkeypatch):
+    """非交互环境(管道/CI)+ claude/codex 无 --scope → 报错退出,不卡 input()。"""
+    monkeypatch.setattr(install, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(install, "SKILLS_DIR", tmp_path / "skills")
+    (tmp_path / "skills").mkdir(parents=True)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    rc = install.main(["--all", "--target", "claude"])
+    assert rc == 1
