@@ -122,6 +122,8 @@ git clone --branch <branch> <url> skills-context/repos/<repo-name>/
 
 ### 步骤 ④：复制并推送
 
+**自带脚本保证**:复制时整目录拷贝,每个 skill 的 `scripts/` 随行,确保推送的 skill 可用。**不解析** skill 对其他 skill 的依赖(保持简单);编排型 skill(如 bug-killer)仍依赖目标用户已自行安装其引用的 skill。
+
 对每个 skill 执行：
 
 1. **收集文件**：
@@ -141,15 +143,46 @@ find <source-dir> -type f \
 
 全部 skill 复制完成后：
 
+### ④.a 多平台引导(检测 + 补 install.py)
+
+检查目标仓库 `<repo>/scripts/install.py` 是否存在:
+
+- **不存在** → 从源仓库 `copilot-skills/scripts/install.py` 复制到 `<repo>/scripts/install.py`(使该库支持 Claude/Codex/Cursor/Qoder 一键安装,可被分享后快速使用)。
+- **已存在** → 跳过(幂等,不覆盖用户本地改动)。
+
+> 这是写**仓库根目录**文件(`<repo>/scripts/`),不在 skills 目标路径下。用 Bash 直接 `cp`。
+
+### ④.b 重生成目标库 README(整份覆盖,保留 CUSTOM NOTES)
+
+重新分析目标库当前 `skills/` 内容,生成一份适用的新 README 并整份覆盖 `<repo>/README.md`(不要简单追加更新内容)。
+
+**生成方式**:由你(agent)直接生成(不用 Python 脚本)。读取目标库 `skills/**/SKILL.md` 的 name/description/触发词,按下述结构组织:
+
+1. **项目简介**:一句话——本库是 skills 集合,支持 Claude/Codex/Cursor/Qoder 安装。
+2. **多平台安装**:
+   ```bash
+   git clone <目标库 url> <任意目录>
+   cd <任意目录>
+   python scripts/install.py --list
+   python scripts/install.py <skill>          # 交互式选平台/级别
+   python scripts/install.py <skill> --target qoder --scope project --project <工作项目>
+   ```
+   附四平台目标目录说明(`~/.claude/skills`、`~/.codex/skills`、`<项目>/.cursor/rules`、`<项目>/.qoder/rules`)与 Codex 重启/fallback 注记。
+3. **Skill 清单表**:`| name | 说明 | 触发词 | 状态 |`,逐个 skill 一行(按目标库实际 skills 填,不是源仓库清单)。
+4. **凭据配置**:需要 setup.py 的 skill(如 jenkinser/langfuser/opser)列出 `python skills/<name>/scripts/setup.py`。
+
+**CUSTOM NOTES 保留规则**:若旧 README 含 `<!-- CUSTOM NOTES -->` 与 `<!-- END CUSTOM NOTES -->` 之间的内容,原样回填到新 README 末尾;无此标记则不保留。其余内容整份覆盖。
+
 ```bash
 cd skills-context/repos/<repo-name>
-git add <target-path>/
-git status --short  # 确认变更
+git add <target-path>/ scripts/install.py README.md
+git status --short  # 确认变更(含 install.py、README)
 git commit -m "feat: deploy skills - <skill1>, <skill2>
 
 Skills: <skill1>, <skill2>
 Source: copilot-skills
-Date: YYYY-MM-DD"
+Date: YYYY-MM-DD
+Bootstrap: multi-platform install + README regenerated"
 git push origin <branch>
 ```
 
@@ -181,6 +214,8 @@ git push origin <branch>
 2. 对已有仓库执行 `git pull` 而非重新 clone
 3. 仅复制有变更的 skill 文件（通过 diff 判断）
 4. 如无实际文件变更，跳过 commit 和 push，提示"无变更，跳过推送"
+5. 每次推送后都执行 ④.b 重生成 README（反映最新 skills）
+6. `install.py` 已就位则不重复复制（幂等跳过）
 
 ## 多仓库支持
 
@@ -191,6 +226,8 @@ git push origin <branch>
 - `skills-context/context.md` — 上下文管理文件
 - `skills-context/repos/` — 克隆的仓库（已 .gitignore）
 - 推送成功后展示摘要：仓库、分支、已推送的 skills 列表
+- `scripts/install.py`（首次引导时复制到目标库根目录）
+- 重生成后的 `<repo>/README.md`
 
 ## 依赖
 
