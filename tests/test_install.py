@@ -197,3 +197,29 @@ def test_cli_noninteractive_requires_scope(tmp_path: Path, monkeypatch):
     monkeypatch.setattr("sys.stdin.isatty", lambda: False)
     rc = install.main(["--all", "--target", "claude"])
     assert rc == 1
+
+
+def test_install_excludes_teambition_credentials(tmp_path: Path):
+    """tb 的 .teambition / .teambition-token 含活 userToken,必须在整目录拷贝与 scripts 拷贝两条路径都排除。"""
+    sk = tmp_path / "skills" / "tb"
+    (sk / "scripts").mkdir(parents=True)
+    (sk / "scripts" / "tb.py").write_text("print(1)", encoding="utf-8")
+    (sk / "scripts" / ".teambition-token").write_text("u-SECRET", encoding="utf-8")
+    (sk / ".teambition").write_text("mcp_server=https://x?userToken=u-SECRET", encoding="utf-8")
+    (sk / "SKILL.md").write_text(
+        "---\nname: tb\ndescription: x\n---\n\npython <skill-dir>/scripts/tb.py\n",
+        encoding="utf-8",
+    )
+    skill = install.parse_skill_md(sk / "SKILL.md")
+    project = tmp_path / "myapp"
+
+    # 整目录拷贝路径(claude 项目级):根级 .teambition 必须排除
+    install.install_project_level(skill, "claude", project, repo_root=tmp_path)
+    claude_dest = project / ".claude" / "skills" / "tb"
+    assert (claude_dest / "SKILL.md").is_file()
+    assert not (claude_dest / ".teambition").exists()
+
+    # scripts 拷贝路径(qoder 项目级):scripts/ 内的 .teambition-token 必须排除
+    install.install_project_level(skill, "qoder", project, repo_root=tmp_path)
+    assert (project / "scripts" / "tb" / "tb.py").is_file()
+    assert not (project / "scripts" / "tb" / ".teambition-token").exists()

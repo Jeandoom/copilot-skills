@@ -14,7 +14,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILLS_DIR = REPO_ROOT / "skills"
 
 # 拷贝时排除的敏感文件名
-SENSITIVE = {"config.json", "env-config.json", ".env", "credentials.json"}
+SENSITIVE = {
+    "config.json", "env-config.json", ".env", "credentials.json",
+    ".teambition", ".teambition-token",  # tb skill 运行时凭证(含活 userToken),不随 skill 分发
+}
 
 # 平台配置: family=skill(直接用 SKILL.md) | rule(渲染规则文件)
 PLATFORMS = {
