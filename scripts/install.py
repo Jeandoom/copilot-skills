@@ -24,7 +24,7 @@ PLATFORMS = {
     "claude": {"family": "skill", "user_supported": True,  "proj_skills_subdir": ".claude/skills"},
     "codex":  {"family": "skill", "user_supported": True,  "proj_skills_subdir": ".codex/skills"},
     "cursor": {"family": "rule",  "user_supported": False, "rule_subdir": ".cursor/rules", "ext": ".mdc"},
-    "qoder":  {"family": "rule",  "user_supported": False, "rule_subdir": ".qoder/rules",  "ext": ".md"},
+    "qoder":  {"family": "skill", "user_supported": False, "proj_skills_subdir": ".qoder/skills"},
 }
 
 
@@ -60,7 +60,7 @@ def parse_skill_md(path: Path) -> dict:
 
 
 def render_rule(skill: dict, scripts_rel: str) -> str:
-    """把 skill 渲染成 Cursor/Qoder 规则文本。
+    """把 skill 渲染成 Cursor 规则文本。
     - frontmatter: description(原样) + alwaysApply:false;丢弃 name。
     - 正文: <skill-dir>/scripts 替换为 scripts_rel(项目级扁平布局:脚本拷到 <project>/scripts/<name>/)。
     """
@@ -91,6 +91,14 @@ def _copy_skill_dir(src: Path, dest: Path) -> None:
     shutil.copytree(src, dest, ignore=_ignore_sensitive)
 
 
+def _cleanup_legacy_qoder_rules(skill: dict, project: Path) -> None:
+    """删除旧版 rule-family 安装遗留的 .qoder/rules/<flat>.md(已改用 skill 家族)。"""
+    flat = skill["name"].replace("/", "-")
+    stale = project / ".qoder" / "rules" / f"{flat}.md"
+    if stale.is_file():
+        stale.unlink()
+
+
 def install_user_level(skill: dict, platform: str, repo_root: Path, link: bool = False) -> Path:
     """用户级(claude/codex):复制(或软链)整个 skill 目录到 ~/.<agent>/skills/<rel>。"""
     skills_dir = repo_root / "skills"
@@ -117,11 +125,13 @@ def install_project_level(skill: dict, platform: str, project: Path, repo_root: 
     name = skill["name"]
     written: list[Path] = []
 
-    if cfg["family"] == "skill":  # claude/codex
+    if cfg["family"] == "skill":  # claude/codex/qoder
         rel = skill["dir"].relative_to(repo_root / "skills")
         dest = project / cfg["proj_skills_subdir"] / rel
         _copy_skill_dir(skill["dir"], dest)
         written.append(dest)
+        if platform == "qoder":
+            _cleanup_legacy_qoder_rules(skill, project)
     else:  # cursor/qoder
         flat = name.replace("/", "-")  # 嵌套 skill 名(如 bug-killer/bug-analyzer)含 "/",扁平化为文件名/目录名
         rule_dir = project / cfg["rule_subdir"]

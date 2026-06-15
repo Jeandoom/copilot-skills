@@ -91,8 +91,8 @@ def test_install_user_level_copies_skill_dir_excluding_sensitive(sample_repo: Pa
 def test_install_project_level_rule_copies_scripts_relative(sample_repo: Path):
     skill = install.parse_skill_md(sample_repo / "skills" / "jenkinser" / "SKILL.md")
     project = sample_repo / "myapp"
-    written = install.install_project_level(skill, "qoder", project, repo_root=sample_repo)
-    rule = project / ".qoder" / "rules" / "jenkinser.md"
+    written = install.install_project_level(skill, "cursor", project, repo_root=sample_repo)
+    rule = project / ".cursor" / "rules" / "jenkinser.mdc"
     assert rule.is_file()
     assert "./scripts/jenkinser/jenkinser.py" in rule.read_text(encoding="utf-8")
     assert (project / "scripts" / "jenkinser" / "jenkinser.py").is_file()
@@ -121,13 +121,13 @@ def test_install_project_level_idempotent_overwrite(sample_repo: Path):
     project = sample_repo / "myapp"
     install.install_project_level(skill, "qoder", project, repo_root=sample_repo)
     install.install_project_level(skill, "qoder", project, repo_root=sample_repo)  # 第二次走清理路径
-    assert (project / ".qoder" / "rules" / "jenkinser.md").is_file()
-    assert (project / "scripts" / "jenkinser" / "jenkinser.py").is_file()
-    assert not (project / "scripts" / "jenkinser" / "config.json").exists()
+    assert (project / ".qoder" / "skills" / "jenkinser" / "SKILL.md").is_file()
+    assert (project / ".qoder" / "skills" / "jenkinser" / "scripts" / "jenkinser.py").is_file()
+    assert not (project / ".qoder" / "skills" / "jenkinser" / "scripts" / "config.json").exists()
 
 
 def test_install_project_level_nested_slash_name(tmp_path: Path):
-    """skill name 含 "/"(如 bug-killer/bug-analyzer)时,规则文件名/脚本目录必须扁平化,不能崩溃。"""
+    """skill name 含 "/"(如 bug-killer/bug-analyzer)时,skill 家族保留嵌套结构,不能崩溃。"""
     sk = tmp_path / "skills" / "bug-killer" / "bug-analyzer"
     (sk / "scripts").mkdir(parents=True)
     (sk / "scripts" / "tool.py").write_text("print(1)", encoding="utf-8")
@@ -140,17 +140,16 @@ def test_install_project_level_nested_slash_name(tmp_path: Path):
     install.install_project_level(
         install.parse_skill_md(sk / "SKILL.md"), "qoder", project, repo_root=tmp_path
     )
-    assert (project / ".qoder" / "rules" / "bug-killer-bug-analyzer.md").is_file()
-    assert (project / "scripts" / "bug-killer-bug-analyzer" / "tool.py").is_file()
-    rule = (project / ".qoder" / "rules" / "bug-killer-bug-analyzer.md").read_text(encoding="utf-8")
-    assert "./scripts/bug-killer-bug-analyzer/tool.py" in rule
+    # skill 家族保留嵌套结构:bug-killer/bug-analyzer → .qoder/skills/bug-killer/bug-analyzer/
+    assert (project / ".qoder" / "skills" / "bug-killer" / "bug-analyzer" / "SKILL.md").is_file()
+    assert (project / ".qoder" / "skills" / "bug-killer" / "bug-analyzer" / "scripts" / "tool.py").is_file()
 
 
 def test_no_bom_written(sample_repo: Path):
     skill = install.parse_skill_md(sample_repo / "skills" / "jenkinser" / "SKILL.md")
     project = sample_repo / "myapp"
-    install.install_project_level(skill, "qoder", project, repo_root=sample_repo)
-    raw = (project / ".qoder" / "rules" / "jenkinser.md").read_bytes()
+    install.install_project_level(skill, "cursor", project, repo_root=sample_repo)
+    raw = (project / ".cursor" / "rules" / "jenkinser.mdc").read_bytes()
     assert not raw.startswith(b"\xef\xbb\xbf")  # 无 UTF-8 BOM
 
 
@@ -219,7 +218,32 @@ def test_install_excludes_teambition_credentials(tmp_path: Path):
     assert (claude_dest / "SKILL.md").is_file()
     assert not (claude_dest / ".teambition").exists()
 
-    # scripts 拷贝路径(qoder 项目级):scripts/ 内的 .teambition-token 必须排除
+    # 整目录拷贝路径(qoder 项目级,skill 家族):scripts/ 内的 .teambition-token 必须排除
     install.install_project_level(skill, "qoder", project, repo_root=tmp_path)
-    assert (project / "scripts" / "tb" / "tb.py").is_file()
-    assert not (project / "scripts" / "tb" / ".teambition-token").exists()
+    assert (project / ".qoder" / "skills" / "tb" / "scripts" / "tb.py").is_file()
+    assert not (project / ".qoder" / "skills" / "tb" / "scripts" / ".teambition-token").exists()
+
+
+def test_qoder_installs_as_skill(sample_repo: Path):
+    """qoder 改用 skill 家族:整目录拷到 .qoder/skills/<rel>/,scripts 随行,不建 .qoder/rules/。"""
+    skill = install.parse_skill_md(sample_repo / "skills" / "jenkinser" / "SKILL.md")
+    project = sample_repo / "myapp"
+    written = install.install_project_level(skill, "qoder", project, repo_root=sample_repo)
+    assert (project / ".qoder" / "skills" / "jenkinser" / "SKILL.md").is_file()
+    assert (project / ".qoder" / "skills" / "jenkinser" / "scripts" / "jenkinser.py").is_file()
+    assert not (project / ".qoder" / "rules").is_dir()
+    assert (project / ".qoder" / "skills" / "jenkinser") in written
+
+
+def test_qoder_cleanup_removes_legacy_rule(sample_repo: Path):
+    """安装 qoder skill 时清理旧版 rule 遗留 .qoder/rules/<flat>.md,但保留无关规则文件。"""
+    skill = install.parse_skill_md(sample_repo / "skills" / "jenkinser" / "SKILL.md")
+    project = sample_repo / "myapp"
+    rules_dir = project / ".qoder" / "rules"
+    rules_dir.mkdir(parents=True)
+    (rules_dir / "jenkinser.md").write_text("# stale rule", encoding="utf-8")
+    (rules_dir / "superpowers-zh.md").write_text("# keep me", encoding="utf-8")
+    install.install_project_level(skill, "qoder", project, repo_root=sample_repo)
+    assert not (rules_dir / "jenkinser.md").exists()        # 旧 rule 已清
+    assert (rules_dir / "superpowers-zh.md").is_file()      # 无关规则保留
+    assert (project / ".qoder" / "skills" / "jenkinser" / "SKILL.md").is_file()
