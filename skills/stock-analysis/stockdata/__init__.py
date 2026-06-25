@@ -1,4 +1,5 @@
 """stockdata：tushare + ClickHouse 自包含数据访问层（按 task 逐步填充导出）。"""
+from stockdata.clickhouse_client import ClickHouseClient, run_sql
 from stockdata.config import settings
 from stockdata.tushare_client import (
     convert_code_to_ts_code,
@@ -13,4 +14,6 @@ __all__ = [
     "init_tushare",
     "convert_code_to_ts_code",
     "convert_ts_code_to_code",
+    "ClickHouseClient",
+    "run_sql",
 ]

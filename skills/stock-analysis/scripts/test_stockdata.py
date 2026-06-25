@@ -61,3 +61,29 @@ def test_get_pro_api_missing_token(monkeypatch):
     tc._pro_api = None  # 重置单例
     with pytest.raises(ValueError, match="Tushare token is required"):
         tc.get_pro_api()
+
+
+# ---- clickhouse_client：构造（env 驱动）----
+def test_ch_client_reads_settings(monkeypatch):
+    import stockdata.clickhouse_client as cc
+
+    monkeypatch.setattr(cc.settings, "CLICKHOUSE_HOST", "ch.example.com")
+    monkeypatch.setattr(cc.settings, "CLICKHOUSE_PORT", 8123)
+    monkeypatch.setattr(cc.settings, "CLICKHOUSE_DATABASE", "stock_analysis")
+    monkeypatch.setattr(cc.settings, "CLICKHOUSE_USER", "alice")
+    monkeypatch.setattr(cc.settings, "CLICKHOUSE_PASSWORD", "secret")
+    c = cc.ClickHouseClient()
+    assert c.host == "ch.example.com"
+    assert c.port == 8123
+    assert c.database == "stock_analysis"
+    assert c.user == "alice"
+    assert c.password == "secret"
+    assert c._client is None  # 懒加载，未触发连接
+
+
+def test_ch_client_explicit_override(monkeypatch):
+    import stockdata.clickhouse_client as cc
+
+    c = cc.ClickHouseClient(host="override.host", database="other_db")
+    assert c.host == "override.host"
+    assert c.database == "other_db"
