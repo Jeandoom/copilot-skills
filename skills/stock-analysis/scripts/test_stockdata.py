@@ -87,3 +87,23 @@ def test_ch_client_explicit_override(monkeypatch):
     c = cc.ClickHouseClient(host="override.host", database="other_db")
     assert c.host == "override.host"
     assert c.database == "other_db"
+
+
+# ---- qfq：代码路由纯函数 ----
+def test_detect_code_type():
+    from stockdata.qfq import _detect_code_type
+
+    assert _detect_code_type("600519") == "stock"
+    assert _detect_code_type("000001") == "stock"
+    assert _detect_code_type("880904TDX") == "block"
+    assert _detect_code_type("000001.SH") == "index"
+    assert _detect_code_type("399001.SZ") == "index"
+
+
+def test_normalize_code():
+    from stockdata.qfq import _normalize_code
+
+    assert _normalize_code("880904TDX") == "880904.TDX"
+    assert _normalize_code("000001SH") == "000001.SH"
+    assert _normalize_code("600519") == "600519"
+    assert _normalize_code("600519.SH") == "600519.SH"
