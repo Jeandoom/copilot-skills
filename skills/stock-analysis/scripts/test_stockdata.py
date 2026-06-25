@@ -23,3 +23,41 @@ def test_settings_defaults():
     s = Settings()
     assert s.CLICKHOUSE_DATABASE == "stock_analysis"
     assert s.CLICKHOUSE_SECURE is False
+
+
+# ---- tushare_client：纯函数 + token 缺失 ----
+def test_convert_code_sh():
+    from stockdata import convert_code_to_ts_code
+
+    assert convert_code_to_ts_code("600519") == "600519.SH"
+    assert convert_code_to_ts_code("688981") == "688981.SH"
+
+
+def test_convert_code_sz():
+    from stockdata import convert_code_to_ts_code
+
+    assert convert_code_to_ts_code("000001") == "000001.SZ"
+    assert convert_code_to_ts_code("300750") == "300750.SZ"
+
+
+def test_convert_code_already_ts_code():
+    from stockdata import convert_code_to_ts_code
+
+    assert convert_code_to_ts_code("600519.SH") == "600519.SH"
+    assert convert_code_to_ts_code("  600519  ") == "600519.SH"  # 去空格后正常转换
+
+
+def test_convert_ts_code_to_code():
+    from stockdata import convert_ts_code_to_code
+
+    assert convert_ts_code_to_code("600519.SH") == "600519"
+    assert convert_ts_code_to_code("000001") == "000001"
+
+
+def test_get_pro_api_missing_token(monkeypatch):
+    import stockdata.tushare_client as tc
+
+    monkeypatch.setattr(tc.settings, "TUSHARE_TOKEN", "")
+    tc._pro_api = None  # 重置单例
+    with pytest.raises(ValueError, match="Tushare token is required"):
+        tc.get_pro_api()
