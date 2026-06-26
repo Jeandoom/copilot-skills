@@ -4,6 +4,16 @@
 > **积分要求以官方为准**——本表数值供参考，实现阶段拉数前如遇权限错误以官方最新说明核对。
 > 通用调用：`pro.<api_name>(**params)` 返回 pandas.DataFrame。日期格式 `YYYYMMDD`。
 
+## 取数路由：tushare vs ClickHouse
+
+| 数据 | 来源 | 调用 |
+|---|---|---|
+| 前复权价、MA、**黄白线（yellow/white）**、BBI、KDJ | **ClickHouse 宽表** | `from stockdata import query_wide`（一次查齐，见 `clickhouse-schema.md`） |
+| 纯前复权价（股票/板块/指数） | ClickHouse 视图 | `from stockdata import query_qfq` |
+| 原始日线/周月线、daily_basic、财务三表、fina_indicator、moneyflow、dividend、指数行情、stock_basic、trade_cal、ths/limit/top_list | **tushare** | `from stockdata import get_pro_api` |
+
+> 优先用 ClickHouse 宽表（预算指标、一次取齐、不耗 tushare 积分）；宽表未覆盖的自定义指标可 tushare 拉数 + MyTT 现算。
+
 ## 积分等级说明（核对自官方 doc_id=108 / 290）
 
 | 积分等级 | 每分钟频次 | 说明 |
