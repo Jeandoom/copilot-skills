@@ -224,6 +224,44 @@ def test_install_excludes_teambition_credentials(tmp_path: Path):
     assert not (project / ".qoder" / "skills" / "tb" / "scripts" / ".teambition-token").exists()
 
 
+def test_install_excludes_venv_and_python_artifacts(tmp_path: Path):
+    """带 Python 包/虚拟环境的 skill:整目录拷贝必须排除 .venv、__pycache__、.pytest_cache、build、*.pyc 等,
+    否则会把数百 MB 的虚拟环境与缓存一起复制进 .claude/skills/。"""
+    sk = tmp_path / "skills" / "withpkg"
+    pkg = sk / "mypkg"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "mod.py").write_text("print(1)", encoding="utf-8")
+    # 运行时/构建产物(应排除)
+    (sk / ".venv" / "Scripts").mkdir(parents=True)
+    (sk / ".venv" / "Scripts" / "python.exe").write_text("binary", encoding="utf-8")
+    (pkg / "__pycache__").mkdir()
+    (pkg / "__pycache__" / "mod.cpython-312.pyc").write_text("bytecode", encoding="utf-8")
+    (sk / ".pytest_cache" / "v").mkdir(parents=True)
+    (sk / ".pytest_cache" / "v" / "cache").write_text("lastfailed", encoding="utf-8")
+    (sk / "build" / "out").mkdir(parents=True)
+    (sk / "build" / "out" / "artifact.txt").write_text("x", encoding="utf-8")
+    (sk / "mypkg.egg-info").mkdir()
+    (sk / "mypkg.egg-info" / "PKG-INFO").write_text("meta", encoding="utf-8")
+    (sk / "SKILL.md").write_text(
+        "---\nname: withpkg\ndescription: x\n---\n\nuv run python <skill-dir>/mypkg/mod.py\n",
+        encoding="utf-8",
+    )
+    skill = install.parse_skill_md(sk / "SKILL.md")
+    project = tmp_path / "myapp"
+    install.install_project_level(skill, "claude", project, repo_root=tmp_path)
+    dest = project / ".claude" / "skills" / "withpkg"
+    # 正常内容随行
+    assert (dest / "SKILL.md").is_file()
+    assert (dest / "mypkg" / "mod.py").is_file()
+    # 运行时/构建产物排除
+    assert not (dest / ".venv").exists()
+    assert not (dest / "mypkg" / "__pycache__").exists()
+    assert not (dest / ".pytest_cache").exists()
+    assert not (dest / "build").exists()
+    assert not (dest / "mypkg.egg-info").exists()
+
+
 def test_qoder_installs_as_skill(sample_repo: Path):
     """qoder 改用 skill 家族:整目录拷到 .qoder/skills/<rel>/,scripts 随行,不建 .qoder/rules/。"""
     skill = install.parse_skill_md(sample_repo / "skills" / "jenkinser" / "SKILL.md")

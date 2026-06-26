@@ -13,11 +13,24 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILLS_DIR = REPO_ROOT / "skills"
 
-# 拷贝时排除的敏感文件名
+# 拷贝时排除:
+#   - SENSITIVE:        含凭证的敏感文件,不随 skill 分发
+#   - IGNORE_ARTIFACTS: Python/venv/构建/IDE 运行时产物(带 Python 包的 skill 必须排除 .venv 等,
+#                       否则 copytree 会把数百 MB 的虚拟环境一起复制进 .claude/skills/)
+#   - IGNORE_SUFFIXES:  按后缀排除(*.pyc / *.egg-info 等,后者可能是目录)
 SENSITIVE = {
     "config.json", "env-config.json", ".env", "credentials.json",
     ".teambition", ".teambition-token",  # tb skill 运行时凭证(含活 userToken),不随 skill 分发
 }
+IGNORE_ARTIFACTS = {
+    ".venv", "venv",                                  # virtualenvs
+    "__pycache__",
+    ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox", ".nox",
+    ".git",
+    ".idea", ".vscode", ".codegraph",
+    "build", "dist", ".eggs",
+}
+IGNORE_SUFFIXES = (".pyc", ".pyo", ".egg-info")
 
 # 平台配置: family=skill(直接用 SKILL.md) | rule(渲染规则文件)
 PLATFORMS = {
@@ -76,19 +89,23 @@ def default_scope(platform: str) -> str | None:
     return None if cfg["user_supported"] else "project"
 
 
-def _ignore_sensitive(_src, names):
-    return [n for n in names if n in SENSITIVE]
+def _ignore_on_copy(_src, names):
+    """copytree ignore 钩子:排除敏感凭证 + Python/venv/构建产物。"""
+    return [
+        n for n in names
+        if n in SENSITIVE or n in IGNORE_ARTIFACTS or n.endswith(IGNORE_SUFFIXES)
+    ]
 
 
 def _copy_skill_dir(src: Path, dest: Path) -> None:
-    """整目录复制(排除敏感文件);目标已存在则先清。"""
+    """整目录复制(排除敏感文件与运行时/构建产物);目标已存在则先清。"""
     if dest.exists() or dest.is_symlink():
         if dest.is_symlink() or dest.is_file():
             dest.unlink()
         else:
             shutil.rmtree(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(src, dest, ignore=_ignore_sensitive)
+    shutil.copytree(src, dest, ignore=_ignore_on_copy)
 
 
 def _cleanup_legacy_qoder_rules(skill: dict, project: Path) -> None:
