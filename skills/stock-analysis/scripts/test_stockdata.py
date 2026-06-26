@@ -107,3 +107,29 @@ def test_normalize_code():
     assert _normalize_code("000001SH") == "000001.SH"
     assert _normalize_code("600519") == "600519"
     assert _normalize_code("600519.SH") == "600519.SH"
+
+
+# ---- wide：空入参守卫 ----
+def test_query_wide_batch_empty():
+    from stockdata import query_wide_batch
+    from datetime import date
+
+    df = query_wide_batch([], date(2025, 1, 1), date(2025, 6, 1))
+    assert df.empty
+
+
+# ---- 集成测试：需可达 ClickHouse，否则自动跳过 ----
+@pytest.mark.integration
+def test_integration_query_wide_columns():
+    from datetime import date
+
+    from stockdata import query_wide
+
+    try:
+        df = query_wide("600519", date(2025, 6, 1), date(2025, 6, 20))
+    except Exception as e:
+        pytest.skip(f"ClickHouse 不可达：{e}")
+    if df.empty:
+        pytest.skip("宽表无 600519 该区间数据")
+    for col in ("yellow", "white", "close_qfq", "ma_20", "kdj_k"):
+        assert col in df.columns

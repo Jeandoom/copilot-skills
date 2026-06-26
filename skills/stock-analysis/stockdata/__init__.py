@@ -8,6 +8,7 @@ from stockdata.tushare_client import (
     get_pro_api,
     init_tushare,
 )
+from stockdata.wide import query_wide, query_wide_batch
 
 __all__ = [
     "settings",
@@ -19,4 +20,6 @@ __all__ = [
     "run_sql",
     "query_qfq",
     "query_latest_n_days",
+    "query_wide",
+    "query_wide_batch",
 ]

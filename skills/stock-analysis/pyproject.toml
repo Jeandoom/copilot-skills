@@ -26,3 +26,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["stockdata"]
+
+[tool.pytest.ini_options]
+markers = [
+    "integration: 需 tushare/ClickHouse 外部连接的集成测试",
+]
