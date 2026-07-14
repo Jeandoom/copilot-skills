@@ -1,17 +1,30 @@
 #!/usr/bin/env python3
-"""SLS Explorer 配置工具 — 交互式收集阿里云 SLS 配置并注入 Claude Code settings.json。
+"""SLS Explorer 配置工具 — 交互式收集阿里云 SLS 配置。
+
+凭证统一存入共享凭证库（~/.claude/credentials.env，字段 SLS_*），
+同时把凭证注入 Claude Code settings.json 的 mcpServers.aliyun-sls.env
+（MCP Server 运行时需要环境变量）。
 
 用法:
-    python skills/sls-explorer/setup.py
+    python skills/slser/setup.py
 """
 
 import json
 import os
 import platform
 import sys
+from pathlib import Path
 
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-CONFIG_FILE = os.path.join(SCRIPT_DIR, "config.json")
+# 接入共享凭证管理：scripts/credentials
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+SCRIPTS_DIR = REPO_ROOT / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from credentials.commands import cmd_setup, mask  # noqa: E402
+from credentials.store import get_credential, save_credential  # noqa: E402
+from credentials.errors import CredentialNotFound  # noqa: E402
+import argparse  # noqa: E402
 
 # settings.json 路径
 if platform.system() == "Windows":
@@ -24,51 +37,16 @@ PROJECT_SETTINGS = os.path.join(os.getcwd(), ".claude", "settings.json")
 
 MCP_SERVER_NAME = "aliyun-sls"
 
-
-def load_config() -> dict:
-    """加载已有配置，不存在则返回默认值。"""
-    defaults = {
-        "sls_endpoint": "cn-hangzhou.log.aliyuncs.com",
-        "access_key_id": "",
-        "access_key_secret": "",
-        "project": "",
-        "logstore": "",
-    }
-    if os.path.isfile(CONFIG_FILE):
-        with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-            saved = json.load(f)
-        defaults.update(saved)
-    return defaults
-
-
-def save_config(cfg: dict) -> None:
-    """保存配置到 config.json。"""
-    with open(CONFIG_FILE, "w", encoding="utf-8") as f:
-        json.dump(cfg, f, indent=2, ensure_ascii=False)
-    print(f"  ✅ 配置已保存到 {CONFIG_FILE}")
-
-
-def mask_secret(value: str) -> str:
-    """掩码显示 Secret，仅显示前 4 位。"""
-    if not value:
-        return ""
-    if len(value) <= 4:
-        return "****"
-    return value[:4] + "****"
-
-
-def prompt_input(label: str, default: str = "", is_secret: bool = False) -> str:
-    """交互式输入，支持默认值和掩码显示。"""
-    display_default = mask_secret(default) if is_secret and default else default
-    prompt_text = f"  {label}"
-    if display_default:
-        prompt_text += f" [{display_default}]"
-    prompt_text += ": "
-
-    value = input(prompt_text).strip()
-    if not value and default:
-        return default
-    return value
+# 共享凭证库中的字段（SLS_ 前缀）
+SLS_FIELDS = ["ENDPOINT", "ACCESS_KEY_ID", "ACCESS_KEY_SECRET", "PROJECT", "LOGSTORE"]
+# 凭证库字段 → MCP env 变量名 的映射
+SLS_FIELD_TO_ENV = {
+    "ENDPOINT": "SLS_ENDPOINT",
+    "ACCESS_KEY_ID": "SLS_ACCESS_KEY_ID",
+    "ACCESS_KEY_SECRET": "SLS_ACCESS_KEY_SECRET",
+    "PROJECT": "SLS_PROJECT",
+    "LOGSTORE": "SLS_LOGSTORE",
+}
 
 
 def load_settings(path: str) -> dict:
@@ -86,75 +64,56 @@ def save_settings(path: str, data: dict) -> None:
         json.dump(data, f, indent=2, ensure_ascii=False)
 
 
-def build_mcp_config(cfg: dict) -> dict:
-    """构建 MCP Server 配置片段。"""
+def build_mcp_config() -> dict:
+    """从共享凭证库读取 SLS 凭证，构建 MCP Server 配置片段。"""
+    env = {}
+    for field in SLS_FIELDS:
+        try:
+            value = get_credential("SLS", field)
+        except CredentialNotFound:
+            value = ""
+        env[SLS_FIELD_TO_ENV[field]] = value
     return {
         "command": "npx",
         "args": ["-y", "@dong_tech/aliyun-sls-mcp"],
-        "env": {
-            "SLS_ENDPOINT": cfg["sls_endpoint"],
-            "SLS_ACCESS_KEY_ID": cfg["access_key_id"],
-            "SLS_ACCESS_KEY_SECRET": cfg["access_key_secret"],
-            "SLS_PROJECT": cfg["project"],
-            "SLS_LOGSTORE": cfg.get("logstore", ""),
-        },
+        "env": env,
     }
 
 
-def inject_mcp_config(settings_path: str, cfg: dict) -> None:
+def inject_mcp_config(settings_path: str) -> None:
     """将 MCP Server 配置注入 settings.json。"""
     settings = load_settings(settings_path)
     if "mcpServers" not in settings:
         settings["mcpServers"] = {}
 
-    settings["mcpServers"][MCP_SERVER_NAME] = build_mcp_config(cfg)
+    settings["mcpServers"][MCP_SERVER_NAME] = build_mcp_config()
     save_settings(settings_path, settings)
     print(f"  ✅ MCP 配置已写入 {settings_path}")
 
 
+def _reconfigure(sys_stdout_reconfigure=True):
+    """重配 stdout 为 utf-8（Windows GBK 兼容）。"""
+    if sys_stdout_reconfigure:
+        try:
+            sys.stdout.reconfigure(encoding="utf-8")
+        except (AttributeError, OSError):
+            pass
+
+
 def main() -> None:
+    _reconfigure()
     print("=" * 50)
     print("  SLS Explorer — 阿里云日志服务配置工具")
+    print("  （凭证统一存入共享凭证库 SLS_*）")
     print("=" * 50)
     print()
 
-    # Step 1: 收集配置
-    cfg = load_config()
+    # Step 1: 交互式配置凭证（写入共享凭证库 ~/.claude/credentials.env）
+    cmd_setup(argparse.Namespace(skill="slser"))
 
-    print("📝 请输入阿里云 SLS 配置（留空使用默认值/已有值）：")
+    # Step 2: 选择安装级别
     print()
-
-    cfg["sls_endpoint"] = prompt_input(
-        "SLS Endpoint", default=cfg["sls_endpoint"]
-    )
-    cfg["access_key_id"] = prompt_input(
-        "Access Key ID", default=cfg["access_key_id"]
-    )
-    cfg["access_key_secret"] = prompt_input(
-        "Access Key Secret", default=cfg["access_key_secret"], is_secret=True
-    )
-    cfg["project"] = prompt_input(
-        "SLS Project", default=cfg["project"]
-    )
-    cfg["logstore"] = prompt_input(
-        "SLS Logstore（可选，留空运行时选择）", default=cfg["logstore"]
-    )
-
-    # 校验必填项
-    if not cfg["access_key_id"] or not cfg["access_key_secret"]:
-        print("\n❌ Access Key ID 和 Secret 为必填项，请重新运行。")
-        sys.exit(1)
-    if not cfg["project"]:
-        print("\n❌ SLS Project 为必填项，请重新运行。")
-        sys.exit(1)
-
-    # Step 2: 保存配置
-    print()
-    save_config(cfg)
-
-    # Step 3: 选择安装级别
-    print()
-    print("📁 选择安装级别：")
+    print("📁 选择 MCP 配置安装级别：")
     print(f"  1) 用户级（推荐）— {USER_SETTINGS}")
     print(f"  2) 项目级 — {PROJECT_SETTINGS}")
     print()
@@ -162,14 +121,17 @@ def main() -> None:
     choice = input("  请选择 [1/2，默认 1]: ").strip()
     settings_path = PROJECT_SETTINGS if choice == "2" else USER_SETTINGS
 
-    # Step 4: 注入 MCP 配置
+    # Step 3: 从凭证库读取并注入到 settings.json
     print()
-    inject_mcp_config(settings_path, cfg)
+    inject_mcp_config(settings_path)
 
-    # Step 5: 完成
+    # Step 4: 完成
     print()
     print("=" * 50)
     print("  ✅ 配置完成！")
+    print()
+    print("  凭证已存入共享凭证库（~/.claude/credentials.env，SLS_* 字段）")
+    print("  MCP 配置已注入 settings.json")
     print()
     print("  使用方式：")
     print("  1. 重启 Claude Code（使 MCP Server 生效）")

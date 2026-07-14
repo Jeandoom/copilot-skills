@@ -17,22 +17,30 @@ except ImportError:
 
 BASE_URL = "https://jihulab.com/api/v4"
 SCRIPT_DIR = Path(__file__).parent
-CONFIG_FILE = SCRIPT_DIR / "config.json"
 ENV_CONFIG_FILE = SCRIPT_DIR / "env-config.json"
 TIMEOUT = 30
+
+# 接入共享凭证管理：scripts/credentials
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+SCRIPTS_DIR = REPO_ROOT / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+from credentials import get_credential, save_credential, CredentialNotFound
 
 
 # ── Config helpers ──────────────────────────────────────────────────
 
 def load_token():
-    if not CONFIG_FILE.exists():
+    """从共享凭证库读取 token。"""
+    try:
+        return get_credential("JH", "TOKEN")
+    except CredentialNotFound:
         return None
-    data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
-    return data.get("token")
 
 
 def save_token(token):
-    CONFIG_FILE.write_text(json.dumps({"token": token}, indent=2), encoding="utf-8")
+    """保存 token 到共享凭证库。"""
+    save_credential("JH", "TOKEN", token)
 
 
 def mask_token(token):
@@ -62,7 +70,7 @@ def resolve_branch(branch_or_env):
 def require_token():
     token = load_token()
     if not token:
-        print('ERROR: Token not configured. Run: python jihulab.py token set <your-token>', file=sys.stderr)
+        print('ERROR: Token not configured. Run: python -m scripts.credentials setup gitlaber', file=sys.stderr)
         sys.exit(1)
     return token
 

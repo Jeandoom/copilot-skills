@@ -1,17 +1,36 @@
 """Ops 平台 API 对接模块，用于 UAT/PROD 环境的项目部署管理。"""
 
-import os
+import sys
+from pathlib import Path
 import requests
 
 BASE_URL = "https://ops.maycur.com/api"
+
+# 接入共享凭证管理：scripts/credentials
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
+SCRIPTS_DIR = REPO_ROOT / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+from credentials import get_credential, CredentialNotFound
 
 
 class OpsClient:
     """Ops 平台客户端。"""
 
     def __init__(self, username: str | None = None, password: str | None = None):
-        self.username = username or os.getenv("OPS_USERNAME", "")
-        self.password = password or os.getenv("OPS_PASSWORD", "")
+        # 优先用显式传入值，否则从共享凭证库读取（兼容 OPS_USERNAME/OPS_PASSWORD 环境变量）
+        if not username:
+            try:
+                username = get_credential("OPS", "USERNAME")
+            except CredentialNotFound:
+                username = ""
+        if not password:
+            try:
+                password = get_credential("OPS", "PASSWORD")
+            except CredentialNotFound:
+                password = ""
+        self.username = username
+        self.password = password
         self.session = requests.Session()
         self.token: str | None = None
 

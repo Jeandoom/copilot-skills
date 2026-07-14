@@ -19,6 +19,9 @@ from .errors import CredentialNotFound
 SKILL_FIELDS = {
     "langfuser": ["PUBLIC_KEY", "SECRET_KEY", "HOST", "ENVIRONMENT"],
     "jenkinser": ["URL", "USERNAME", "API_TOKEN"],
+    "gitlaber": ["TOKEN"],
+    "opser": ["USERNAME", "PASSWORD"],
+    "slser": ["ENDPOINT", "ACCESS_KEY_ID", "ACCESS_KEY_SECRET", "PROJECT", "LOGSTORE"],
 }
 
 # skill id → 环境变量前缀映射（平台名，非 skill 名）。
@@ -26,6 +29,9 @@ SKILL_FIELDS = {
 SKILL_ENV_PREFIX = {
     "langfuser": "LANGFUSE",
     "jenkinser": "JENKINS",
+    "gitlaber": "JH",
+    "opser": "OPS",
+    "slser": "SLS",
 }
 
 SKILL_LABELS = {
@@ -39,6 +45,20 @@ SKILL_LABELS = {
         "URL": "Jenkins URL",
         "USERNAME": "用户名",
         "API_TOKEN": "API Token",
+    },
+    "gitlaber": {
+        "TOKEN": "Personal Access Token（glpat-xxx）",
+    },
+    "opser": {
+        "USERNAME": "用户名（工号）",
+        "PASSWORD": "密码",
+    },
+    "slser": {
+        "ENDPOINT": "SLS Endpoint",
+        "ACCESS_KEY_ID": "Access Key ID",
+        "ACCESS_KEY_SECRET": "Access Key Secret",
+        "PROJECT": "SLS Project",
+        "LOGSTORE": "SLS Logstore（可选）",
     },
 }
 
@@ -161,6 +181,10 @@ def _run_test(skill: str, auto: bool = False) -> None:
         _test_langfuser(auto)
     elif skill == "jenkinser":
         _test_jenkinser(auto)
+    elif skill == "gitlaber":
+        _test_gitlaber(auto)
+    elif skill == "opser":
+        _test_opser(auto)
 
 
 def _test_langfuser(auto: bool = False) -> None:
@@ -226,6 +250,69 @@ def _test_jenkinser(auto: bool = False) -> None:
 def cmd_test(args: argparse.Namespace) -> None:
     """测试凭证连通性。"""
     _run_test(args.skill.lower())
+
+
+def _test_gitlaber(auto: bool = False) -> None:
+    """测试 GitLab (jihulab) API 连通性。"""
+    try:
+        import requests
+    except ImportError:
+        if auto:
+            return
+        print("  ⚠️  requests 未安装，跳过连通性测试。")
+        return
+
+    try:
+        token = get_credential("JH", "TOKEN")
+    except CredentialNotFound:
+        return
+
+    try:
+        resp = requests.get(
+            "https://jihulab.com/api/v4/user",
+            headers={"PRIVATE-TOKEN": token},
+            timeout=15,
+        )
+        if resp.status_code == 200:
+            username = resp.json().get("username", "?")
+            print(f"  ✅ GitLab 连通性验证成功！当前用户: {username}")
+        elif resp.status_code == 401:
+            print("  ❌ 认证失败，请检查 Personal Access Token。")
+        else:
+            print(f"  ⚠️  返回 HTTP {resp.status_code}")
+    except Exception as e:
+        print(f"  ⚠️  网络错误: {e}")
+
+
+def _test_opser(auto: bool = False) -> None:
+    """测试 Ops 平台登录连通性。"""
+    try:
+        import requests
+    except ImportError:
+        if auto:
+            return
+        print("  ⚠️  requests 未安装，跳过连通性测试。")
+        return
+
+    try:
+        username = get_credential("OPS", "USERNAME")
+        password = get_credential("OPS", "PASSWORD")
+    except CredentialNotFound:
+        return
+
+    try:
+        resp = requests.post(
+            "https://ops.maycur.com/api/token/",
+            json={"username": username, "password": password},
+            headers={"content-type": "application/json"},
+            timeout=15,
+        )
+        if resp.status_code == 200:
+            print("  ✅ Ops 平台登录验证成功！")
+        else:
+            print(f"  ⚠️  登录返回 HTTP {resp.status_code}，请检查凭据。")
+    except Exception as e:
+        print(f"  ⚠️  网络错误: {e}")
 
 
 def main(argv: list[str] | None = None) -> int:

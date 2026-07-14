@@ -13,31 +13,27 @@ except ImportError:
     sys.exit(1)
 
 BASE_URL = "https://ops.maycur.com/api"
-SCRIPT_DIR = Path(__file__).parent
-CONFIG_FILE = SCRIPT_DIR / "config.json"
 TIMEOUT = 30
+
+# 接入共享凭证管理：scripts/credentials
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
+SCRIPTS_DIR = REPO_ROOT / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+from credentials import get_credential, CredentialNotFound
 
 
 # ── Config helpers ──────────────────────────────────────────────────
 
-def load_config():
-    """Load config.json, return dict with username/password."""
-    if not CONFIG_FILE.exists():
-        return None
-    return json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
-
-
 def require_config():
-    """Load config or exit with setup instructions."""
-    cfg = load_config()
-    if not cfg or not cfg.get("username") or not cfg.get("password"):
-        print(
-            "ERROR: Ops credentials not configured.\n"
-            f"Run: python {SCRIPT_DIR / 'setup.py'}",
-            file=sys.stderr,
-        )
+    """从共享凭证库读取 OPS 凭证，缺失则退出并提示配置。"""
+    try:
+        username = get_credential("OPS", "USERNAME")
+        password = get_credential("OPS", "PASSWORD")
+    except CredentialNotFound as e:
+        print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(1)
-    return cfg
+    return {"username": username, "password": password}
 
 
 # ── OpsClient ───────────────────────────────────────────────────────
