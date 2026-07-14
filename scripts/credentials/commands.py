@@ -21,6 +21,13 @@ SKILL_FIELDS = {
     "jenkinser": ["URL", "USERNAME", "API_TOKEN"],
 }
 
+# skill id → 环境变量前缀映射（平台名，非 skill 名）。
+# 规则：env 前缀用用户更熟悉的服务平台名，而非 skill 目录名。
+SKILL_ENV_PREFIX = {
+    "langfuser": "LANGFUSE",
+    "jenkinser": "JENKINS",
+}
+
 SKILL_LABELS = {
     "langfuser": {
         "PUBLIC_KEY": "Public Key（pk-xxx）",
@@ -45,17 +52,26 @@ def mask(value: str, show: int = 4) -> str:
     return value[:show] + "****"
 
 
+def _skill_prefix(skill: str) -> str:
+    """skill id → env 前缀（大写平台名）。"""
+    return SKILL_ENV_PREFIX[skill.lower()]
+
+
 def cmd_list(args: argparse.Namespace) -> None:
     """列出已配置凭证。"""
     creds = load_credentials()
 
     if args.skill:
-        prefix = args.skill.upper()
-        items = {k: v for k, v in creds.items() if k.startswith(prefix)}
-        if not items:
-            print(f"⚠️  {args.skill} 未配置任何凭证。")
+        skill = args.skill.lower()
+        if skill not in SKILL_FIELDS:
+            print(f"❌ 未知 skill: {skill}，支持: {', '.join(SKILL_FIELDS)}")
             return
-        print(f"\n📋 {args.skill} 凭证状态：")
+        prefix = _skill_prefix(skill)
+        items = {k: v for k, v in creds.items() if k.startswith(prefix + "_")}
+        if not items:
+            print(f"⚠️  {skill} 未配置任何凭证。")
+            return
+        print(f"\n📋 {skill} 凭证状态：")
         for key, val in items.items():
             print(f"  {key}={mask(val)}")
     else:
@@ -79,14 +95,14 @@ def cmd_setup(args: argparse.Namespace) -> None:
         print(f"❌ 未知 skill: {skill}，支持: {', '.join(SKILL_FIELDS)}")
         sys.exit(1)
 
+    prefix = _skill_prefix(skill)
     labels = SKILL_LABELS[skill]
-    print(f"\n🔧 配置 {skill} 凭证：\n")
+    print(f"\n🔧 配置 {skill} 凭证（前缀 {prefix}_）：\n")
 
     for field in fields:
-        key = f"{skill.upper()}_{field}"
         current = ""
         try:
-            current = get_credential(skill.upper(), field)
+            current = get_credential(prefix, field)
         except CredentialNotFound:
             pass
 
@@ -100,7 +116,7 @@ def cmd_setup(args: argparse.Namespace) -> None:
         if not value and current:
             value = current
         if value and value != current:
-            save_credential(skill.upper(), field, value)
+            save_credential(prefix, field, value)
 
     print(f"\n✅ {skill} 配置完成！")
     _run_test(skill, auto=True)
@@ -108,11 +124,17 @@ def cmd_setup(args: argparse.Namespace) -> None:
 
 def cmd_delete(args: argparse.Namespace) -> None:
     """删除凭证字段。"""
-    ok = delete_credential(args.skill.upper(), args.field.upper())
+    skill = args.skill.lower()
+    if skill not in SKILL_FIELDS:
+        print(f"❌ 未知 skill: {skill}")
+        sys.exit(1)
+    prefix = _skill_prefix(skill)
+    field = args.field.upper()
+    ok = delete_credential(prefix, field)
     if ok:
-        print(f"✅ 已删除 {args.skill.upper()}_{args.field.upper()}")
+        print(f"✅ 已删除 {prefix}_{field}")
     else:
-        print(f"⚠️  未找到 {args.skill.upper()}_{args.field.upper()}")
+        print(f"⚠️  未找到 {prefix}_{field}")
 
 
 def cmd_show(args: argparse.Namespace) -> None:
@@ -123,10 +145,11 @@ def cmd_show(args: argparse.Namespace) -> None:
         print(f"❌ 未知 skill: {skill}")
         return
 
+    prefix = _skill_prefix(skill)
     print(f"\n📋 {skill} 凭证状态：")
     for field in fields:
         try:
-            val = get_credential(skill.upper(), field)
+            val = get_credential(prefix, field)
             print(f"  ✅ {field}: {mask(val)}")
         except CredentialNotFound:
             print(f"  ❌ {field}: 未配置")
@@ -206,6 +229,11 @@ def cmd_test(args: argparse.Namespace) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Windows 控制台默认 GBK，emoji/中文会触发 UnicodeEncodeError；重配 stdout 为 utf-8
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except (AttributeError, OSError):
+        pass
     p = argparse.ArgumentParser(description="凭证管理 CLI")
     sub = p.add_subparsers(dest="command", required=True)
 

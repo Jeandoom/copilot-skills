@@ -15,32 +15,29 @@ except ImportError:
     print("ERROR: 'requests' library not installed. Run: pip install requests", file=sys.stderr)
     sys.exit(1)
 
-SCRIPT_DIR = Path(__file__).parent
-CONFIG_FILE = SCRIPT_DIR / "config.json"
+# 接入共享凭证管理：scripts/credentials
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
+SCRIPTS_DIR = REPO_ROOT / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+from credentials import get_credential, CredentialNotFound
+
 TIMEOUT = 30
 POLL_INTERVAL = 5  # seconds between build status polls
 
 
 # ── Config helpers ──────────────────────────────────────────────────
 
-def load_config():
-    """Load config.json, return dict with jenkins_url/username/api_token."""
-    if not CONFIG_FILE.exists():
-        return None
-    return json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
-
-
 def require_config():
-    """Load config or exit with setup instructions."""
-    cfg = load_config()
-    if not cfg or not cfg.get("jenkins_url") or not cfg.get("username") or not cfg.get("api_token"):
-        print(
-            "ERROR: Jenkins credentials not configured.\n"
-            f"Run: python {SCRIPT_DIR / 'setup.py'}",
-            file=sys.stderr,
-        )
+    """从共享凭证库读取 JENKINS_* 凭证，缺失则退出并提示配置。"""
+    try:
+        url = get_credential("JENKINS", "URL")
+        username = get_credential("JENKINS", "USERNAME")
+        api_token = get_credential("JENKINS", "API_TOKEN")
+    except CredentialNotFound as e:
+        print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(1)
-    return cfg
+    return {"jenkins_url": url, "username": username, "api_token": api_token}
 
 
 # ── JenkinsClient ───────────────────────────────────────────────────
@@ -61,7 +58,7 @@ class JenkinsClient:
 
     @classmethod
     def from_config(cls):
-        """Create client from config.json."""
+        """Create client from shared credentials store."""
         cfg = require_config()
         return cls(cfg["jenkins_url"], cfg["username"], cfg["api_token"])
 
