@@ -16,26 +16,30 @@ description: Sync Spring Boot controller API endpoints to Apifox via OpenAPI spe
 ```
 
 参数为应用的 base URL，skill 自动拼接 `/v3/api-docs` 路径获取 OpenAPI spec。
-如果不传参数，则从配置文件中读取 `apiDocsUrl`。
+如果不传参数，则从共享凭证库读取 `$APIFOX_API_DOCS_URL`。
 
 ## 前置条件
 
 ### 配置
 
-在项目的 `.claude/apifox.json` 中配置 Apifox 凭证：
+Apifox 凭证统一由共享凭证库管理（`~/.claude/credentials.env`，字段 `APIFOX_*`）：
 
-```json
-{
-  "projectId": "<Apifox 项目 ID>",
-  "accessToken": "<Apifox API Token (aps-xxx)>",
-  "apiDocsUrl": "http://localhost:8000/v3/api-docs"
-}
+| 字段 | 说明 |
+|------|------|
+| `APIFOX_PROJECT_ID` | Apifox 项目 ID（项目设置 → 基本设置 → 项目 ID） |
+| `APIFOX_ACCESS_TOKEN` | Apifox API 访问令牌（aps-xxx，需要 `import:write` 权限） |
+| `APIFOX_API_DOCS_URL` | OpenAPI 文档地址（如 `http://localhost:8000/v3/api-docs`，不传参数时使用） |
+
+配置命令：
+
+```bash
+python -m scripts.credentials setup apifoxer
 ```
 
 获取方式：
-- **projectId**：Apifox 项目设置 → 基本设置 → 项目 ID
-- **accessToken**：Apifox 个人设置 → API 访问令牌 → 新建令牌（需要 `import:write` 权限）
-- **apiDocsUrl**：默认的 OpenAPI 端点地址（当不传参数时使用）
+- **APIFOX_PROJECT_ID**：Apifox 项目设置 → 基本设置 → 项目 ID
+- **APIFOX_ACCESS_TOKEN**：Apifox 个人设置 → API 访问令牌 → 新建令牌（需要 `import:write` 权限）
+- **APIFOX_API_DOCS_URL**：默认的 OpenAPI 端点地址（当不传参数时使用）
 
 ### 应用必须运行中
 
@@ -45,24 +49,32 @@ description: Sync Spring Boot controller API endpoints to Apifox via OpenAPI spe
 
 ### Step 1: 解析参数与读取配置
 
-1. 解析用户传入的参数：
-   - 如果传入了 URL 参数（如 `http://localhost:8080`），拼接 `/v3/api-docs` 作为 apiDocsUrl
-   - 如果未传参数，从 `.claude/apifox.json` 读取 `apiDocsUrl`
-2. 从 `.claude/apifox.json` 读取 `projectId` 和 `accessToken`
+1. 加载共享凭证库中的 Apifox 凭证到 shell：
 
-**校验**：如果文件不存在或缺少 `projectId` / `accessToken`，提示用户补充配置并终止。
+```bash
+eval "$(python -m scripts.credentials env apifoxer)"
+# 加载后即可用 $APIFOX_PROJECT_ID $APIFOX_ACCESS_TOKEN $APIFOX_API_DOCS_URL
+```
+
+2. 解析用户传入的参数：
+   - 如果传入了 URL 参数（如 `http://localhost:8080`），拼接 `/v3/api-docs` 作为 apiDocsUrl
+   - 如果未传参数，使用 `$APIFOX_API_DOCS_URL`
+
+**校验**：如果 `$APIFOX_PROJECT_ID` / `$APIFOX_ACCESS_TOKEN` 为空，提示用户运行 `python -m scripts.credentials setup apifoxer` 并终止。
 
 **URL 拼接规则**：
 - 用户传入 `http://localhost:8080` → 使用 `http://localhost:8080/docs/api-docs`
 - 用户传入 `http://localhost:8080/` → 使用 `http://localhost:8080/docs/api-docs`（去掉末尾斜杠）
 - 用户传入 `http://192.168.1.100:9000` → 使用 `http://192.168.1.100:9000/docs/api-docs`
-- 不传参数 → 直接使用配置文件中的 `apiDocsUrl`（需为完整路径）
+- 不传参数 → 直接使用 `$APIFOX_API_DOCS_URL`（需为完整路径）
 
 ### Step 2: 拉取 OpenAPI Spec
 
 ```bash
-curl -s {{apiDocsUrl}}
+curl -s "$APIFOX_API_DOCS_URL"
 ```
+
+（用户传参时则用拼接后的 URL 替换 `$APIFOX_API_DOCS_URL`）
 
 **校验**：
 - 如果连接失败（应用未启动），提示用户先启动应用并终止。
@@ -75,10 +87,13 @@ curl -s {{apiDocsUrl}}
 
 ⚠️ **重要**：`input` 字段必须是 OpenAPI JSON **原始字符串**，不是 `{"data": "..."}` 对象。
 
-使用 Python 发送请求（避免 Windows curl 编码问题）：
+使用 Python 发送请求（避免 Windows curl 编码问题，凭证从 env 读取）：
 
 ```python
-import json, urllib.request
+import json, os, urllib.request
+
+project_id = os.environ['APIFOX_PROJECT_ID']
+access_token = os.environ['APIFOX_ACCESS_TOKEN']
 
 # spec_raw 是从 apiDocsUrl 拉取的原始 JSON 字符串
 payload = json.dumps({
@@ -92,11 +107,11 @@ payload = json.dumps({
 }).encode('utf-8')
 
 req = urllib.request.Request(
-    'https://api.apifox.com/v1/projects/{projectId}/import-openapi?locale=zh-CN',
+    f'https://api.apifox.com/v1/projects/{project_id}/import-openapi?locale=zh-CN',
     data=payload,
     headers={
         'X-Apifox-Api-Version': '2024-03-28',
-        'Authorization': 'Bearer {accessToken}',
+        'Authorization': f'Bearer {access_token}',
         'Content-Type': 'application/json'
     },
     method='POST'
@@ -139,9 +154,9 @@ with urllib.request.urlopen(req) as resp:
 
 | 场景 | 处理 |
 |------|------|
-| 配置缺失 | 提示补充 `.claude/apifox.json` 配置文件 |
+| 配置缺失 | 提示运行 `python -m scripts.credentials setup apifoxer` 配置凭证 |
 | URL 参数格式错误 | 提示正确格式：`/apifoxer http://host:port` |
 | 应用未启动 | 提示先启动应用 |
-| Apifox API 401 | Token 无效或过期，提示更新 accessToken |
-| Apifox API 404 | projectId 不存在，提示检查配置 |
+| Apifox API 401 | Token 无效或过期，提示更新 `APIFOX_ACCESS_TOKEN`（`python -m scripts.credentials setup apifoxer`） |
+| Apifox API 404 | projectId 不存在，提示检查 `APIFOX_PROJECT_ID` |
 | Apifox API 其他错误 | 输出完整错误信息供排查 |

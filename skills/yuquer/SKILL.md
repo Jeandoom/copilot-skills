@@ -18,26 +18,30 @@ description: 语雀文档查询、同步与下载工具 — 搜索/列出/读取
 
 - Python 3.8+ 已安装（用于写操作和复杂读操作）
 - curl 可用（用于简单读操作）
-- 已在 `.claude/yuque.json` 中配置团队 Token
+- 已通过共享凭证管理配置语雀 Token（`python -m scripts.credentials setup yuquer`）
 
 ## 配置
 
-在项目的 `.claude/yuque.json` 中配置语雀凭证：
+语雀凭证统一由共享凭证库管理（`~/.claude/credentials.env`，字段 `YUQUE_*`）：
 
-```json
-{
-  "token": "<团队 API Token>",
-  "baseUrl": "https://your-team.yuque.com",
-  "downloadDir": "D:/docs/yuque"
-}
+| 字段 | 说明 |
+|------|------|
+| `YUQUE_TOKEN` | 团队 API Token（语雀团队管理后台 → Token 设置） |
+| `YUQUE_BASE_URL` | 团队 Base URL，如 `https://your-team.yuque.com` |
+| `YUQUE_DOWNLOAD_DIR` | 文档下载默认路径（可选，不配置则每次需用户指定） |
+
+配置命令：
+
+```bash
+python -m scripts.credentials setup yuquer
 ```
 
 获取方式：
-- **token**：语雀团队管理后台 → Token 设置
-- **baseUrl**：团队 URL 中的子域名部分，如 `https://your-team.yuque.com`
-- **downloadDir**：文档下载的默认保存路径（可选，不配置则每次需用户指定）
+- **YUQUE_TOKEN**：语雀团队管理后台 → Token 设置
+- **YUQUE_BASE_URL**：团队 URL 中的子域名部分，如 `https://your-team.yuque.com`
+- **YUQUE_DOWNLOAD_DIR**：文档下载的默认保存路径（可选，不配置则每次需用户指定）
 
-⚠️ `.claude/yuque.json` 包含敏感信息，已在 `.gitignore` 中排除，不要提交到版本控制。
+⚠️ 凭证存于共享凭证库（已 `.gitignore`），不要提交到版本控制。
 
 ## 安全规则
 
@@ -53,57 +57,44 @@ description: 语雀文档查询、同步与下载工具 — 搜索/列出/读取
 
 ### 配置读取
 
-所有 API 调用前先读取配置：
+所有 API 调用前先加载共享凭证库中的语雀凭证到 shell 变量：
 
 ```bash
-python -c "
-import json
-with open('.claude/yuque.json') as f:
-    cfg = json.load(f)
-print(f'BASE_URL={cfg[\"baseUrl\"]}')
-print(f'TOKEN={cfg[\"token\"]}')
-if 'downloadDir' in cfg:
-    print(f'DOWNLOAD_DIR={cfg[\"downloadDir\"]}')
-"
+eval "$(python -m scripts.credentials env yuquer)"
+# 加载后即可用 $YUQUE_TOKEN $YUQUE_BASE_URL $YUQUE_DOWNLOAD_DIR
 ```
 
-如果 `.claude/yuque.json` 不存在或缺少 `token`/`baseUrl`，提示用户：
+如果加载失败（提示「未配置任何凭证」），提示用户：
 
-> ⚠️ 请先配置语雀凭证。在项目根目录创建 `.claude/yuque.json`：
-> ```json
-> {
->   "token": "<你的团队 Token>",
->   "baseUrl": "https://your-team.yuque.com"
-> }
-> ```
+> ⚠️ 请先配置语雀凭证。运行：`python -m scripts.credentials setup yuquer`
 
 ### 读操作通用模式
 
-使用 curl 调用，认证头 `X-Auth-Token`：
+使用 curl 调用，认证头 `X-Auth-Token`（凭证已通过 `env` 加载到 shell）：
 
 ```bash
-curl -s -H "X-Auth-Token: <TOKEN>" "<BASE_URL>/api/v2/..."
+curl -s -H "X-Auth-Token: $YUQUE_TOKEN" "$YUQUE_BASE_URL/api/v2/..."
 ```
 
 ### 写操作通用模式
 
-使用 Python urllib（避免 Windows curl 编码问题）：
+使用 Python urllib（避免 Windows curl 编码问题）。凭证从环境变量读取（已由 `eval $(python -m scripts.credentials env yuquer)` 加载）：
 
 ```python
-import json, urllib.request
+import json, os, urllib.request
 
-with open('.claude/yuque.json') as f:
-    cfg = json.load(f)
+base_url = os.environ['YUQUE_BASE_URL']
+token = os.environ['YUQUE_TOKEN']
 
 payload = json.dumps({
     # 按具体接口填写
 }).encode('utf-8')
 
 req = urllib.request.Request(
-    f'{cfg["baseUrl"]}/api/v2/...',
+    f'{base_url}/api/v2/...',
     data=payload,
     headers={
-        'X-Auth-Token': cfg['token'],
+        'X-Auth-Token': token,
         'Content-Type': 'application/json'
     },
     method='POST'  # or 'PUT'
@@ -119,7 +110,7 @@ with urllib.request.urlopen(req) as resp:
 | HTTP 状态码 | 处理方式 |
 |------------|---------|
 | 400 | 检查路径参数、查询参数、枚举值 |
-| 401 | Token 无效/过期 → 提示检查 `.claude/yuque.json` |
+| 401 | Token 无效/过期 → 提示检查 `YUQUE_TOKEN`（`python -m scripts.credentials setup yuquer`） |
 | 403 | 无权限 → 提示资源不在 Token 权限范围 |
 | 404 | 资源不存在 → 检查 repo_id/doc_id/slug |
 | 422 | 参数校验失败 → 检查必填字段（title、body 等） |
@@ -136,11 +127,17 @@ with urllib.request.urlopen(req) as resp:
 
 **触发词**："测试语雀连接"、"检查 token"、"语雀连接状态"
 
-1. 读取 `.claude/yuque.json`，获取 token 和 baseUrl
-2. 调用用户信息接口验证：
+1. 用共享凭证 CLI 测试（推荐）：
 
 ```bash
-curl -s -H "X-Auth-Token: <TOKEN>" "<BASE_URL>/api/v2/user" | python -c "
+python -m scripts.credentials test yuquer
+```
+
+2. 或手动加载凭证并调用用户信息接口验证：
+
+```bash
+eval "$(python -m scripts.credentials env yuquer)"
+curl -s -H "X-Auth-Token: $YUQUE_TOKEN" "$YUQUE_BASE_URL/api/v2/user" | python -c "
 import sys, json
 data = json.load(sys.stdin)
 if 'data' in data:
@@ -169,7 +166,7 @@ else:
 用户给出关键词搜索文档或知识库。
 
 ```bash
-curl -s -H "X-Auth-Token: <TOKEN>" "<BASE_URL>/api/v2/search?q=<关键词>&type=doc&limit=20" | python -c "
+curl -s -H "X-Auth-Token: $YUQUE_TOKEN" "$YUQUE_BASE_URL/api/v2/search?q=<关键词>&type=doc&limit=20" | python -c "
 import sys, json
 data = json.load(sys.stdin)
 if 'data' in data:
@@ -189,7 +186,7 @@ else:
 
 ```bash
 # 获取当前用户所属团队
-curl -s -H "X-Auth-Token: <TOKEN>" "<BASE_URL>/api/v2/user" | python -c "
+curl -s -H "X-Auth-Token: $YUQUE_TOKEN" "$YUQUE_BASE_URL/api/v2/user" | python -c "
 import sys, json
 data = json.load(sys.stdin)
 groups = data.get('data', {}).get('groups', [])
@@ -204,7 +201,7 @@ else:
 然后列出团队下的知识库：
 
 ```bash
-curl -s -H "X-Auth-Token: <TOKEN>" "<BASE_URL>/api/v2/groups/<group_id>/repos" | python -c "
+curl -s -H "X-Auth-Token: $YUQUE_TOKEN" "$YUQUE_BASE_URL/api/v2/groups/<group_id>/repos" | python -c "
 import sys, json
 data = json.load(sys.stdin)
 if 'data' in data:
@@ -222,7 +219,7 @@ else:
 用户说"列出 xxx 知识库的文档"、"看看知识库有什么文档"。
 
 ```bash
-curl -s -H "X-Auth-Token: <TOKEN>" "<BASE_URL>/api/v2/repos/<repo_id>/docs?limit=50" | python -c "
+curl -s -H "X-Auth-Token: $YUQUE_TOKEN" "$YUQUE_BASE_URL/api/v2/repos/<repo_id>/docs?limit=50" | python -c "
 import sys, json
 data = json.load(sys.stdin)
 if 'data' in data:
@@ -242,7 +239,7 @@ else:
 用户说"读取 xxx 文档"、"看看文档内容"、"查看文档详情"。
 
 ```bash
-curl -s -H "X-Auth-Token: <TOKEN>" "<BASE_URL>/api/v2/repos/<repo_id>/docs/<doc_id>" | python -c "
+curl -s -H "X-Auth-Token: $YUQUE_TOKEN" "$YUQUE_BASE_URL/api/v2/repos/<repo_id>/docs/<doc_id>" | python -c "
 import sys, json
 data = json.load(sys.stdin)
 if 'data' in data:
@@ -282,10 +279,10 @@ else:
 4. 用户确认后执行创建：
 
 ```python
-import json, urllib.request
+import json, os, urllib.request
 
-with open('.claude/yuque.json') as f:
-    cfg = json.load(f)
+base_url = os.environ['YUQUE_BASE_URL']
+token = os.environ['YUQUE_TOKEN']
 
 payload = json.dumps({
     'title': '<文档标题>',
@@ -296,10 +293,10 @@ payload = json.dumps({
 }).encode('utf-8')
 
 req = urllib.request.Request(
-    f'{cfg["baseUrl"]}/api/v2/repos/<repo_id>/docs',
+    f'{base_url}/api/v2/repos/<repo_id>/docs',
     data=payload,
     headers={
-        'X-Auth-Token': cfg['token'],
+        'X-Auth-Token': token,
         'Content-Type': 'application/json'
     },
     method='POST'
@@ -312,7 +309,7 @@ with urllib.request.urlopen(req) as resp:
     print(f'  标题: {doc.get("title","N/A")}')
     print(f'  slug: {doc.get("slug","N/A")}')
     print(f'  id: {doc.get("id","N/A")}')
-    print(f'  URL: {cfg["baseUrl"]}/{doc.get("slug","N/A")}')
+    print(f'  URL: {base_url}/{doc.get("slug","N/A")}')
 ```
 
 5. 如果用户要求放到特定目录位置 → 执行流程 6 更新 TOC
@@ -326,7 +323,7 @@ with urllib.request.urlopen(req) as resp:
 1. **先读取**当前文档内容（防止覆盖）：
 
 ```bash
-curl -s -H "X-Auth-Token: <TOKEN>" "<BASE_URL>/api/v2/repos/<repo_id>/docs/<doc_id>"
+curl -s -H "X-Auth-Token: $YUQUE_TOKEN" "$YUQUE_BASE_URL/api/v2/repos/<repo_id>/docs/<doc_id>"
 ```
 
 2. 根据用户意图处理内容：
@@ -345,10 +342,10 @@ curl -s -H "X-Auth-Token: <TOKEN>" "<BASE_URL>/api/v2/repos/<repo_id>/docs/<doc_
 4. 用户确认后执行更新：
 
 ```python
-import json, urllib.request
+import json, os, urllib.request
 
-with open('.claude/yuque.json') as f:
-    cfg = json.load(f)
+base_url = os.environ['YUQUE_BASE_URL']
+token = os.environ['YUQUE_TOKEN']
 
 payload = json.dumps({
     'title': '<更新后标题>',      # 可选，不修改则不传
@@ -357,10 +354,10 @@ payload = json.dumps({
 }).encode('utf-8')
 
 req = urllib.request.Request(
-    f'{cfg["baseUrl"]}/api/v2/repos/<repo_id>/docs/<doc_id>',
+    f'{base_url}/api/v2/repos/<repo_id>/docs/<doc_id>',
     data=payload,
     headers={
-        'X-Auth-Token': cfg['token'],
+        'X-Auth-Token': token,
         'Content-Type': 'application/json'
     },
     method='PUT'
@@ -384,9 +381,9 @@ with urllib.request.urlopen(req) as resp:
 
 按优先级确定保存路径：
 1. 用户明确指定的路径 → 使用指定路径
-2. `.claude/yuque.json` 中的 `downloadDir` → 使用配置路径
+2. `$YUQUE_DOWNLOAD_DIR`（共享凭证库配置）→ 使用配置路径
 3. 都没有 → 提示用户：
-   > 📂 请指定下载路径，或在 `.claude/yuque.json` 中配置 `downloadDir`。
+   > 📂 请指定下载路径，或运行 `python -m scripts.credentials setup yuquer` 配置 `YUQUE_DOWNLOAD_DIR`。
 
 #### 单文档下载
 
@@ -395,22 +392,22 @@ with urllib.request.urlopen(req) as resp:
 3. 保存到本地
 
 ```python
-import json, urllib.request, os
+import json, os, urllib.request
 
-with open('.claude/yuque.json') as f:
-    cfg = json.load(f)
+base_url = os.environ['YUQUE_BASE_URL']
+token = os.environ['YUQUE_TOKEN']
 
 # 1. 读取文档详情
 req = urllib.request.Request(
-    f'{cfg["baseUrl"]}/api/v2/repos/<repo_id>/docs/<doc_id>',
-    headers={'X-Auth-Token': cfg['token']}
+    f'{base_url}/api/v2/repos/<repo_id>/docs/<doc_id>',
+    headers={'X-Auth-Token': token}
 )
 with urllib.request.urlopen(req) as resp:
     result = json.loads(resp.read().decode('utf-8'))
     doc = result['data']
 
 # 2. 确定保存路径
-target_dir = '<用户指定路径 或 cfg["downloadDir"]>'
+target_dir = '<用户指定路径 或 $YUQUE_DOWNLOAD_DIR>'
 os.makedirs(target_dir, exist_ok=True)
 
 # 3. 构建 Markdown（含 frontmatter）
@@ -444,14 +441,11 @@ print(f'  文件大小: {file_size} 字节')
 用户说"下载整个知识库"、"导出知识库所有文档"。
 
 ```python
-import json, urllib.request, os, time
+import json, os, urllib.request, time
 
-with open('.claude/yuque.json') as f:
-    cfg = json.load(f)
-
-BASE = cfg['baseUrl']
-TOKEN = cfg['token']
-target_dir = '<用户指定路径 或 cfg["downloadDir"]>/<book_slug>'
+BASE = os.environ['YUQUE_BASE_URL']
+TOKEN = os.environ['YUQUE_TOKEN']
+target_dir = '<用户指定路径 或 $YUQUE_DOWNLOAD_DIR>/<book_slug>'
 os.makedirs(target_dir, exist_ok=True)
 
 headers = {'X-Auth-Token': TOKEN}
@@ -505,7 +499,7 @@ print(f'\n✅ 下载完成，保存到: {target_dir}')
 #### 读取目录
 
 ```bash
-curl -s -H "X-Auth-Token: <TOKEN>" "<BASE_URL>/api/v2/repos/<repo_id>/toc" | python -c "
+curl -s -H "X-Auth-Token: $YUQUE_TOKEN" "$YUQUE_BASE_URL/api/v2/repos/<repo_id>/toc" | python -c "
 import sys, json
 
 data = json.load(sys.stdin)
@@ -535,10 +529,10 @@ print_tree(toc)
 3. 仅允许**添加**操作，不允许删除节点
 
 ```python
-import json, urllib.request
+import json, os, urllib.request
 
-with open('.claude/yuque.json') as f:
-    cfg = json.load(f)
+base_url = os.environ['YUQUE_BASE_URL']
+token = os.environ['YUQUE_TOKEN']
 
 # 构建 TOC 更新请求
 # 注意：toc 参数是完整的目录 JSON 数组，需要包含现有所有节点 + 新增节点
@@ -551,10 +545,10 @@ payload = json.dumps({
 }).encode('utf-8')
 
 req = urllib.request.Request(
-    f'{cfg["baseUrl"]}/api/v2/repos/<repo_id>/toc',
+    f'{base_url}/api/v2/repos/<repo_id>/toc',
     data=payload,
     headers={
-        'X-Auth-Token': cfg['token'],
+        'X-Auth-Token': token,
         'Content-Type': 'application/json'
     },
     method='PUT'
@@ -601,7 +595,7 @@ with urllib.request.urlopen(req) as resp:
 查看文档历史版本：
 
 ```bash
-curl -s -H "X-Auth-Token: <TOKEN>" "<BASE_URL>/api/v2/repos/<repo_id>/docs/<doc_id>/versions" | python -c "
+curl -s -H "X-Auth-Token: $YUQUE_TOKEN" "$YUQUE_BASE_URL/api/v2/repos/<repo_id>/docs/<doc_id>/versions" | python -c "
 import sys, json
 data = json.load(sys.stdin)
 if 'data' in data:
@@ -621,4 +615,4 @@ else:
 - `lake` 类型文档（表格、画板等）body 可能为空，无法通过 API 获取完整内容
 - 默认使用 markdown 格式创建/更新文档，除非用户明确要求其他格式
 - 所有写操作（创建/更新）前必须展示操作计划并等待用户确认
-- 下载路径优先使用用户指定路径，其次使用配置文件中的 `downloadDir`
+- 下载路径优先使用用户指定路径，其次使用 `$YUQUE_DOWNLOAD_DIR`（共享凭证库配置）
