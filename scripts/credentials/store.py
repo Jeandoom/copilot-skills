@@ -41,7 +41,23 @@ def _read_env(path: Path) -> dict[str, str]:
 
 
 def load_credentials() -> dict[str, str]:
-    """按优先级链加载全部凭证：项目级 .env > 用户级 .env > 环境变量（最高优先）。"""
+    """按优先级链加载全部凭证：项目级 .env > 用户级 .env > 环境变量（最高优先）。
+
+    用于凭证查找（get/has/validate）。注意：合并了 os.environ，
+    不要用于「列出凭证」展示——那会泄露进程的所有环境变量。
+    展示用 load_file_credentials()。
+    """
+    merged = load_file_credentials()
+    merged.update(dict(os.environ))  # 环境变量最高优先级，最终覆盖
+    return merged
+
+
+def load_file_credentials() -> dict[str, str]:
+    """只加载 .env 文件中的凭证（不含进程环境变量）。
+
+    用户级 .env < 项目级 .env。用于「列出凭证」展示，
+    避免把进程里无关的 os.environ（如 ANTHROPIC_AUTH_TOKEN）误当凭证列出。
+    """
     merged: dict[str, str] = {}
     _, user_env = _find_env_files()
     if user_env:
@@ -49,7 +65,6 @@ def load_credentials() -> dict[str, str]:
     project_env, _ = _find_env_files()
     if project_env:
         merged.update(_read_env(project_env))
-    merged.update(dict(os.environ))  # 环境变量最高优先级，最终覆盖
     return merged
 
 

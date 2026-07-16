@@ -23,24 +23,48 @@ def test_mask_shows_empty():
 
 
 def test_cmd_list_shows_masked_values(capsys):
-    with mock.patch.dict(os.environ, {
-        "LANGFUSE_SECRET_KEY": "sk-abcdef123456",
-        "LANGFUSE_PUBLIC_KEY": "pk-abcdef",
-    }, clear=True):
-        cmd_list(argparse.Namespace(skill="langfuser"))
-        captured = capsys.readouterr()
-        assert "sk-a****" in captured.out
-        assert "sk-abcdef123456" not in captured.out
+    """list 只读 .env 文件，掩码显示。"""
+    with tempfile.TemporaryDirectory() as tmp:
+        fake_path = Path(tmp) / "credentials.env"
+        fake_path.write_text(
+            "LANGFUSE_SECRET_KEY=sk-abcdef123456\nLANGFUSE_PUBLIC_KEY=pk-abcdef\n",
+            encoding="utf-8",
+        )
+        with mock.patch("scripts.credentials.store.USER_ENV_PATH", fake_path):
+            with mock.patch.dict(os.environ, {}, clear=True):
+                cmd_list(argparse.Namespace(skill="langfuser"))
+                captured = capsys.readouterr()
+                assert "sk-a****" in captured.out
+                assert "sk-abcdef123456" not in captured.out
 
 
 def test_cmd_list_no_skill_shows_grouped(capsys):
-    with mock.patch.dict(os.environ, {
-        "LANGFUSE_SECRET_KEY": "sk-abc",
-        "LANGFUSE_PUBLIC_KEY": "pk-abc",
-    }, clear=True):
-        cmd_list(argparse.Namespace(skill=None))
-        captured = capsys.readouterr()
-        assert "langfuse" in captured.out.lower()
+    """list 无参数时按平台分组，只显示文件凭证。"""
+    with tempfile.TemporaryDirectory() as tmp:
+        fake_path = Path(tmp) / "credentials.env"
+        fake_path.write_text(
+            "LANGFUSE_SECRET_KEY=sk-abc\nLANGFUSE_PUBLIC_KEY=pk-abc\n",
+            encoding="utf-8",
+        )
+        with mock.patch("scripts.credentials.store.USER_ENV_PATH", fake_path):
+            with mock.patch.dict(os.environ, {}, clear=True):
+                cmd_list(argparse.Namespace(skill=None))
+                captured = capsys.readouterr()
+                assert "langfuse" in captured.out.lower()
+
+
+def test_cmd_list_empty_shows_hint(capsys):
+    """无任何 .env 凭证时显示提示，不泄露环境变量。"""
+    with tempfile.TemporaryDirectory() as tmp:
+        fake_path = Path(tmp) / "credentials.env"
+        with mock.patch("scripts.credentials.store.USER_ENV_PATH", fake_path):
+            # 即使 os.environ 有敏感变量，也不应显示
+            with mock.patch.dict(os.environ, {"ANTHROPIC_AUTH_TOKEN": "secret"}, clear=True):
+                cmd_list(argparse.Namespace(skill=None))
+                captured = capsys.readouterr()
+                assert "尚未配置" in captured.out
+                assert "ANTHROPIC_AUTH_TOKEN" not in captured.out
+                assert "secret" not in captured.out
 
 
 def test_cmd_delete_unregistered_skill_exits(capsys):

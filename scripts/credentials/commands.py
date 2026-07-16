@@ -6,6 +6,7 @@ import sys
 
 from .store import (
     load_credentials,
+    load_file_credentials,
     get_credential,
     save_credential,
     delete_credential,
@@ -99,8 +100,8 @@ def _skill_prefix(skill: str) -> str:
 
 
 def cmd_list(args: argparse.Namespace) -> None:
-    """列出已配置凭证。"""
-    creds = load_credentials()
+    """列出已配置凭证（仅 .env 文件，不含进程环境变量）。"""
+    creds = load_file_credentials()
 
     if args.skill:
         skill = args.skill.lower()
@@ -116,6 +117,10 @@ def cmd_list(args: argparse.Namespace) -> None:
         for key, val in items.items():
             print(f"  {key}={mask(val)}")
     else:
+        if not creds:
+            print("\n⚠️  尚未配置任何凭证（.env 文件为空）。")
+            print(f"  运行 python -m scripts.credentials setup <skill> 开始配置。")
+            return
         print("\n📋 已配置的全部凭证：")
         by_skill: dict[str, list[tuple[str, str]]] = {}
         for key, val in creds.items():
