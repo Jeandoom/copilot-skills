@@ -111,37 +111,51 @@ skills/<skill>/
 
 **凭证**：复用共享凭证库 `LANGFUSE_*`（已完成）。
 
-### 4. slser（重构为协调器）
+### 4. slser（重构为协调器 + 安装器）
 
 **现状问题**：原设计用第三方 MCP server `@dong_tech/aliyun-sls-mcp`，但 MCP **从未真正启用**（配在 `.mcp.json` 但未在 `enabledMcpjsonServers` 批准），slser 实际从未成功工作。
 
-**新架构**（协调器模式）：
+**新架构**（协调器 + 安装器）：
 
 ```
-slser（协调器）
-  ├─ 1. 依赖检查：aliyun CLI >= 3.3.8、插件、凭证 profile
-  ├─ 2. 信息收集：项目 + 环境 + 日期范围（默认 48h）
+slser（协调器 + 安装器）
+  ├─ 1. 安装 alibabacloud-sls-query skill：检测 agent 类型 → 下载 GitHub Release → 解压 → 装到对应目录
+  ├─ 2. 依赖检查：aliyun CLI >= 3.3.8、插件、凭证 profile（绝不读/echo AK/SK）
+  ├─ 3. 信息收集：项目 + 环境 + 日期范围（默认 48h）
   │     └─ 缺失项 → 动态列举可用 project/logstore 给用户选
-  └─ 3. 委托查询：调用 alibabacloud-sls-query skill 执行
+  └─ 4. 委托查询：调用 alibabacloud-sls-query skill 执行
                           ↓
                   aliyun CLI → SLS API（凭证: aliyun configure profile）
 ```
 
-**底层依赖**：阿里官方 `alibabacloud-sls-query` skill（已装于 `~/.claude/skills/`），通过 `aliyun` CLI 调 SLS API。
+**底层依赖**：阿里官方 `alibabacloud-sls-query` skill，通过 `aliyun` CLI 调 SLS API。安装参考 `references/alibabacloud-sls-query-install-guide.md`。
 
 **slser 新职责**：
-1. **依赖确认/安装**：检查 `alibabacloud-sls-query` skill 已装 + `aliyun` CLI ≥ 3.3.8 + `aliyun configure list` 有有效 profile。**绝不读/echo AK/SK**（alibabacloud-sls-query 的安全规则）。
-2. **信息核实**：项目、环境、日期范围（默认最近 48 小时）。
-3. **动态发现**：环境（prod/sit/uat）**不预设映射规则**——用户未指定时，调 alibabacloud-sls-query 列举可用 project/logstore，让用户选。
 
-**实现形态**：slser 是**文档型协调器 + 轻量检查脚本**，不需要复杂 Python CLI：
-- 重写 SKILL.md：协调流程（依赖检查 → 信息收集 → 委托查询）
-- 新建 `scripts/check_deps.py`：检查 aliyun CLI / 凭证 profile / skill 安装状态
+1. **安装 alibabacloud-sls-query skill**（按 agent 类型装到对应位置）：
+
+   | Agent | 项目级目录 | 用户级目录 |
+   |-------|-----------|-----------|
+   | Claude Code | `.claude/skills` | `~/.claude/skills` |
+   | Codex | `.agents/skills` | `~/.agents/skills` |
+   | Qoder | `.qoder/skills` | `~/.qoder/skills` |
+   | QwenCode | `.qwen/skills` | `~/.qwen/skills` |
+   | OpenClaw | `.openclaw/skills` | `~/.openclaw/skills` |
+
+   ⚠️ **注意**：此映射表与本项目 `install.py` 的 PLATFORMS **不一致**（install.py 的 codex 是 `.codex/skills`，且只支持 4 平台）。slser **不复用 install.py**，用自己的 agent→目录映射表。安装源：GitHub Release `aliyun/alibabacloud-aiops-skills` tag `alibabacloud-sls-query-0.0.1`。
+
+2. **依赖检查**：`aliyun` CLI ≥ 3.3.8、`aliyun plugin update`、`aliyun configure list` 有有效 profile。**绝不读/echo AK/SK**（alibabacloud-sls-query 的安全规则），只用 `aliyun configure list` 看状态。
+3. **信息核实**：项目、环境、日期范围（默认最近 48 小时）。
+4. **动态发现**：环境（prod/sit/uat）**不预设映射规则**——用户未指定时，调 alibabacloud-sls-query 列举可用 project/logstore，让用户选。
+
+**实现形态**：slser 是**文档型协调器 + 安装/检查脚本**，不做查询逻辑封装：
+- 重写 SKILL.md：协调流程（安装 → 依赖检查 → 信息收集 → 委托查询）
+- 新建 `scripts/install_sls_query.py`：检测 agent 类型 + 下载解压 + 装到对应目录 + 依赖检查
 - **不是** Python CLI 封装查询逻辑（那是 alibabacloud-sls-query 的职责）
 
 **需清理的旧物**：
 - `~/.claude/.mcp.json` 的 `aliyun-sls` 条目
-- slser `setup.py` 的 MCP 注入逻辑（改为依赖检查）
+- slser `setup.py` 的 MCP 注入逻辑（改为 install_sls_query.py）
 - 共享凭证库 `SLS_*` 字段（改用 aliyun CLI profile，不再需要）
 
 ---
