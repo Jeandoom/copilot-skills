@@ -77,10 +77,14 @@ def test_cmd_delete_unregistered_skill_exits(capsys):
 def test_cmd_delete_registered_skill_not_found(capsys):
     """已注册 skill 但字段不存在 → 输出未找到。"""
     from scripts.credentials.commands import cmd_delete
-    with mock.patch.dict(os.environ, {}, clear=True):
-        cmd_delete(argparse.Namespace(skill="langfuser", field="SECRET_KEY"))
-    captured = capsys.readouterr()
-    assert "未找到" in captured.out
+    import scripts.credentials.store as store
+    with tempfile.TemporaryDirectory() as tmp:
+        fake_path = Path(tmp) / "credentials.env"  # 空文件，确保字段不存在
+        with mock.patch.object(store, "USER_ENV_PATH", fake_path):
+            with mock.patch.dict(os.environ, {}, clear=True):
+                cmd_delete(argparse.Namespace(skill="langfuser", field="SECRET_KEY"))
+            captured = capsys.readouterr()
+            assert "未找到" in captured.out
 
 
 def test_cmd_show_present_field(capsys):

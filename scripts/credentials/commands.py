@@ -23,7 +23,6 @@ SKILL_FIELDS = {
     "jenkinser": ["URL", "USERNAME", "API_TOKEN"],
     "gitlaber": ["TOKEN"],
     "opser": ["USERNAME", "PASSWORD"],
-    "slser": ["ENDPOINT", "ACCESS_KEY_ID", "ACCESS_KEY_SECRET", "PROJECT", "LOGSTORE"],
     "yuquer": ["TOKEN", "BASE_URL", "DOWNLOAD_DIR"],
     "apifoxer": ["PROJECT_ID", "ACCESS_TOKEN", "API_DOCS_URL"],
 }
@@ -35,7 +34,6 @@ SKILL_ENV_PREFIX = {
     "jenkinser": "JENKINS",
     "gitlaber": "JH",
     "opser": "OPS",
-    "slser": "SLS",
     "yuquer": "YUQUE",
     "apifoxer": "APIFOX",
 }
@@ -64,13 +62,6 @@ SKILL_LABELS = {
     "opser": {
         "USERNAME": "用户名（工号）",
         "PASSWORD": "密码",
-    },
-    "slser": {
-        "ENDPOINT": "SLS Endpoint",
-        "ACCESS_KEY_ID": "Access Key ID",
-        "ACCESS_KEY_SECRET": "Access Key Secret",
-        "PROJECT": "SLS Project",
-        "LOGSTORE": "SLS Logstore（可选）",
     },
     "yuquer": {
         "TOKEN": "团队 API Token",
