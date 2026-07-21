@@ -68,3 +68,25 @@ def test_validate_missing_bill_and_anomaly():
     })
     assert ok is False
     assert any("单据号" in x or "异常" in x for x in missing)
+
+
+# ===== Task 2: compute_time_window =====
+
+def test_time_window_tb():
+    m = _load()
+    frm, to = m.compute_time_window("tb", "2026-07-20T14:30:00", now=datetime(2026, 7, 21, 10, 0))
+    assert frm == "2026-07-19T14:30:00"
+    assert to == "2026-07-20T14:30:00"
+
+
+def test_time_window_dialogue_default_48h():
+    m = _load()
+    frm, to = m.compute_time_window("dialogue", None, now=datetime(2026, 7, 21, 10, 0))
+    assert frm == "2026-07-19T10:00:00"
+    assert to == "2026-07-21T10:00:00"
+
+
+def test_time_window_tb_missing_occurred_falls_back_to_48h():
+    m = _load()
+    frm, to = m.compute_time_window("tb", None, now=datetime(2026, 7, 21, 10, 0))
+    assert frm == "2026-07-19T10:00:00"

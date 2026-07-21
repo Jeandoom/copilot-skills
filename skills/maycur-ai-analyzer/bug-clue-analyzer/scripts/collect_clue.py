@@ -16,3 +16,16 @@ def validate_fields(fields: dict) -> tuple[bool, list[str]]:
     if not has_bill and not has_anomaly:
         missing.append("单据号或异常信息")
     return (len(missing) == 0), missing
+
+
+from datetime import datetime, timedelta
+
+
+def compute_time_window(source: str, occurred_at, now=None) -> tuple[str, str]:
+    """时间窗。有 TB 发生时间→from=occurred-1天, to=occurred；否则 now-48h~now。"""
+    if now is None:
+        now = datetime.now()
+    if source == "tb" and occurred_at:
+        occ = datetime.fromisoformat(str(occurred_at).replace("Z", ""))
+        return (occ - timedelta(days=1)).isoformat(timespec="seconds"), occ.isoformat(timespec="seconds")
+    return (now - timedelta(hours=48)).isoformat(timespec="seconds"), now.isoformat(timespec="seconds")
