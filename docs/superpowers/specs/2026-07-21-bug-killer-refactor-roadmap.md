@@ -68,7 +68,8 @@ frontmatter `name` 用全名（如 `maycur-ai-bug-clue-analyzer`、`maycur-ai-ro
 ```
 bugs/bug-{yyyyMMdd}-{slug}/
 ├── clue/                  ← bug-clue-analyzer 产出
-│   └── clue.md            （线索摘要：服务/时间/trace/堆栈/环境推断）
+│   ├── clue.md            （线索摘要：entCode/单据号/环境/异常/traceId/时间窗/日志查询建议）
+│   └── {tb_id}.md         （TB 方式时额外产出：TB 完整信息文档）
 ├── logs/                  ← log-analyzer 产出
 │   ├── langfuse-trace.json
 │   └── sls-logs.json
@@ -89,7 +90,7 @@ skill 间不共享状态，通过**约定的物料文件**传递。每个 skill 
 
 | skill | 输入（读） | 物料（写） |
 |-------|-----------|-----------|
-| **bug-clue-analyzer** | 用户描述/trace/堆栈 | `clue/clue.md` |
+| **bug-clue-analyzer** | tb id（TB 方式）或用户对话；调 tb skill `QueryTaskV3` | `clue/clue.md` + `clue/{tb_id}.md`（TB 方式） |
 | **log-analyzer** | `clue/clue.md` | `logs/*.json` |
 | **code-manager**（拉代码） | `clue/clue.md`（env→repo） | `repos/{project}/` |
 | **code-analyzer** | `repos/` + `clue/` + `logs/` | `code/code-analysis.md` |
@@ -99,12 +100,12 @@ skill 间不共享状态，通过**约定的物料文件**传递。每个 skill 
 
 ### skill 双模式执行
 
-每个 skill 支持两种执行模式：
+每个 skill 支持两种执行模式（**例外：bug-clue-analyzer 不支持独立使用**，只在 bug-killer 编排下跑——它是链路起点，但仍会与用户对话收集信息）：
 
 | 模式 | 输入来源 | 触发 |
 |------|---------|------|
 | **编排模式** | 读 bug 目录的上游物料文件 | bug-killer 调度 |
-| **独立模式** | 用户对话提供 / 用户指定已有物料 | 用户单独调用 |
+| **独立模式** | 用户对话提供 / 用户指定已有物料 | 用户单独调用（bug-clue 除外） |
 
 **探测约定**：skill 启动时先探测 bug 目录（`bugs/bug-{id}/` 是否存在 + 上游物料是否齐备）：
 - 上游物料齐备 → 编排模式，读文件
@@ -182,15 +183,39 @@ P0 内部顺序：先建 analyzer 4 skill（bug-clue → log → code → root-c
 
 ### maycur-ai-analyzer plugin
 
-**maycur-ai-bug-clue-analyzer**（缺陷线索）
-- 输入：用户描述 / traceId / 堆栈 / 时间 / 服务名 / 环境
-- 处理：解析输入，提取缺陷线索（服务、时间窗、错误特征、环境推断、建议排查方向）
-- 物料：`clue/clue.md`（线索摘要，指引后续 log/code 分析）
-- 依赖：无（链路起点）
+**maycur-ai-bug-clue-analyzer**（缺陷线索）⚠️ 不支持独立使用，只在 bug-killer 编排下跑
+
+两种信息收集方式：
+- **TB 方式**（用户提供 tb id）：Claude 调 tb skill `QueryTaskV3` 获取 TB 详情 → 从 TB 内容提取字段 + 推断环境
+- **对话方式**（无 tb id）：与用户连续对话提取 + 推断环境
+
+收集逻辑（优先级）：
+1. 若对话或 TB 信息中出现 **traceId** → 立即结束收集，直接进日志分析阶段（不多轮对话）
+2. 若有 TB → 重点提取：异常代码/异常提示（便于日志查询）→ 其次 entCode/单据号/环境（唯一性 + 日志范围+关键字）
+3. 以上都没有 → 向用户索取
+
+**必填校验**（脚本 `collect_clue.py` 执行）：
+- 有 traceId → 通过
+- 否则必须：`entCode` + `环境` + (`单据号` OR `异常信息`) 齐全，否则报错列出缺失项
+
+**字段集**：tb_id / entCode（企业号）/ 单据号 / 环境 / 异常代码 / 异常提示 / traceId / 时间窗
+
+**时间窗计算**：
+- 有 TB（取 TB 发生时间，优先自定义字段回退创建时间）：`from = TB时间 - 1天`，`to = TB发生时间`
+- 无 TB：`from = now - 48h`，`to = now`
+
+**Claude/脚本分工**（tb 是 MCP，脚本调不了）：
+- Claude：调 tb skill 查 TB + 语义提取字段
+- 脚本 `collect_clue.py`：必填校验 + 时间窗计算 + 生成 `clue.md`
+
+**单一路径**：只有"查日志（sls + langfuser）"，无 A/B/C/D 多路径；log-analyzer 按 clue.md 的关键字/traceId 组织查询。
+
+- 物料：`clue/clue.md`（必有）+ `clue/{tb_id}.md`（TB 方式时额外产出，TB 完整信息文档）
+- 依赖：tb skill（TB 方式）、collect_clue.py 脚本
 
 **maycur-ai-log-analyzer**（日志分析）
-- 输入：`clue/clue.md`（或独立模式用户给 traceId+环境）
-- 处理：slser + langfuser 日志/trace 采集分析，沿用路径 A/B/C/D 调度（有 traceId / 服务名+时间 / LLM 问题 / 纯代码）
+- 输入：`clue/clue.md`（读 entCode/单据号/异常关键字/traceId/时间窗/环境）
+- 处理：slser + langfuser 日志/trace 采集分析，**单一路径**——按 clue.md 的关键字和 traceId 组织查询（有 traceId 优先按 traceId 查，否则按 entCode+单据号+异常关键字+时间窗查）
 - 物料：`logs/langfuse-trace.json` + `logs/sls-logs.json`
 - 依赖：slser、langfuser
 
@@ -225,7 +250,7 @@ P0 内部顺序：先建 analyzer 4 skill（bug-clue → log → code → root-c
 ## 自审
 
 - [x] 无 TBD / 占位符
-- [x] 内部一致：去中心化模型与双模式、续查逻辑、编排器瘦身一致
+- [x] 内部一致：去中心化模型与双模式、续查逻辑、编排器瘦身一致；bug-clue 特例（不支持独立、单一路径、TB 集成）已在双模式节和方案概要标注
 - [x] scope 合理：总纲 + 各 plugin/skill 单独 spec，不一次性铺开
-- [x] 无歧义：物料目录命名、双模式探测约定、半自动约束阈值均已明确
+- [x] 无歧义：物料目录命名、双模式探测约定、半自动约束阈值、bug-clue 必填校验与时间窗均已明确
 - [x] 旧组件去向明确：bug-analyzer/bug-fix/context-manager 在 P2 清理
