@@ -15,19 +15,40 @@ slser **不直接查询日志**。它负责：① 装好底层 skill 和依赖�
 
 ### 步骤 ① 安装与依赖检查
 
-首次使用时，确保 `alibabacloud-sls-query` skill 已装、aliyun CLI 可用：
+首次使用时，装好底层 skill 和 CLI（按顺序）：
 
 ```bash
+# 1. 装 aliyun CLI（三平台自动适配：Linux/macOS 走官方脚本，Windows 下载 zip）
+python <skill-dir>/scripts/install_aliyun_cli.py
+
+# 2. 装 alibabacloud-sls-query skill（按 agent 类型装到对应目录）+ 检查 CLI
 python <skill-dir>/scripts/install_sls_query.py
 ```
 
-脚本会：
-- 检测当前 agent 类型，把 `alibabacloud-sls-query` skill 装到对应 skills 目录
-- 检查 `aliyun` CLI ≥ 3.3.8
-
-装完后**重启 Claude Code** 加载新 skill。若脚本提示 aliyun CLI 未装，参考 `references/alibabacloud-sls-query-install-guide.md`。
+装完后**重启 Claude Code** 加载新 skill。若提示 aliyun CLI 未装，先跑第 1 条。
 
 ⚠️ **安全**：凭证用 `aliyun configure list` 检查，**绝不**在对话里读/贴 AK/SK。
+
+## 常用查询脚本（直接调用，勿手敲 aliyun CLI）
+
+`sls_query.py` 封装了查询样板（时间戳/调用/解析/聚合），**优先用它**，省 token：
+
+```bash
+# 列项目 / logstore（信息收集步骤② 动态发现用）
+python <skill-dir>/scripts/sls_query.py projects
+python <skill-dir>/scripts/sls_query.py logstores --project <P>
+
+# 错误聚合分析（总量/按机器/按时段/归类，一条命令出报告）
+python <skill-dir>/scripts/sls_query.py errors --project <P> --logstore <L> --range today
+
+# 通用查询（复杂/非常规 SQL，或委托 alibabacloud-sls-query skill）
+python <skill-dir>/scripts/sls_query.py query --project <P> --logstore <L> --query "* | SELECT ..." --range 48h
+```
+
+`--range`：`today`（今天0点起）/ `48h`（最近N小时）/ `9-11`（本地小时区间）。
+
+**何时委托 alibabacloud-sls-query skill**：sls_query.py 的 errors 覆盖不了的场景（复杂 SQL 设计、SPL 管道、索引调优、结果深度解读）。委托时把已收集的项目/logstore/时间范围传给它。
+
 
 ### 步骤 ② 信息收集（必须三项齐全）
 
