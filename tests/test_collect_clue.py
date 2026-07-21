@@ -90,3 +90,38 @@ def test_time_window_tb_missing_occurred_falls_back_to_48h():
     m = _load()
     frm, to = m.compute_time_window("tb", None, now=datetime(2026, 7, 21, 10, 0))
     assert frm == "2026-07-19T10:00:00"
+
+
+# ===== Task 3: render_clue_md =====
+
+def test_render_clue_md_contains_all_fields():
+    m = _load()
+    data = {
+        "bug_id": "bug-20260721-login", "source": "dialogue", "tb_id": "",
+        "summary": "用户登录报错",
+        "fields": {
+            "entCode": "EC1", "单据号": "BX1", "环境": "prod",
+            "异常代码": "NPE", "异常提示": "null obj",
+            "traceId": "", "env_source": "用户明确",
+        },
+    }
+    md = m.render_clue_md(data, ("2026-07-19T10:00:00", "2026-07-21T10:00:00"))
+    assert "bug-20260721-login" in md
+    assert "EC1" in md and "BX1" in md and "prod" in md
+    assert "NPE" in md and "null obj" in md
+    assert "查日志" in md
+    assert "2026-07-19T10:00:00" in md and "2026-07-21T10:00:00" in md
+    assert "用户登录报错" in md
+
+
+def test_render_clue_md_trace_id_note():
+    m = _load()
+    data = {
+        "bug_id": "b1", "source": "tb", "tb_id": "12345", "summary": "",
+        "fields": {"traceId": "tr-1", "entCode": "EC1", "单据号": "", "环境": "sit",
+                   "异常代码": "", "异常提示": "", "env_source": ""},
+    }
+    md = m.render_clue_md(data, ("2026-07-19T10:00:00", "2026-07-20T14:30:00"))
+    assert "tr-1" in md
+    assert "traceId" in md and "优先" in md
+    assert "12345" in md
