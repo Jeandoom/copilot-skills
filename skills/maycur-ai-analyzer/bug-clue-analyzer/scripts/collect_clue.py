@@ -85,3 +85,46 @@ def render_clue_md(data: dict, time_window: tuple[str, str]) -> str:
 ## 缺失信息
 {missing}
 """
+
+
+def render_tb_md(tb_raw: dict, tb_id: str) -> str:
+    """渲染 {tb_id}.md —— TB 完整信息文档。防御性提取，字段缺失则省略。"""
+    def g(*keys, default=""):
+        cur = tb_raw
+        for k in keys:
+            if not isinstance(cur, dict):
+                return default
+            cur = cur.get(k)
+        return cur if cur is not None else default
+
+    title = g("content") or g("title") or "(无标题)"
+    note = g("note") or ""
+    status = g("status", "name") or g("status") or ""
+    created = g("created_at") or g("createdAt") or ""
+    updated = g("updated_at") or g("updatedAt") or ""
+
+    lines = [f"# TB {tb_id}", "", f"**标题**: {title}", ""]
+    if status:
+        lines += [f"**状态**: {status}", ""]
+    if created:
+        lines += [f"**创建时间**: {created}", ""]
+    if updated:
+        lines += [f"**更新时间**: {updated}", ""]
+    cfs = tb_raw.get("customfields") if isinstance(tb_raw, dict) else None
+    if isinstance(cfs, list) and cfs:
+        lines += ["## 自定义字段", ""]
+        for cf in cfs:
+            if isinstance(cf, dict):
+                lines.append(f"- {cf.get('name', '?')}: {cf.get('value', '')}")
+        lines.append("")
+    if note:
+        lines += ["## 备注", "", note, ""]
+    extra = {k: v for k, v in (tb_raw or {}).items()
+             if k not in ("id", "content", "title", "note", "status", "created_at",
+                          "createdAt", "updated_at", "updatedAt", "customfields")}
+    if extra:
+        lines += ["## 其他字段", ""]
+        for k, v in extra.items():
+            lines.append(f"- {k}: {v}")
+        lines.append("")
+    return "\n".join(lines) + "\n"

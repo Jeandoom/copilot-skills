@@ -125,3 +125,26 @@ def test_render_clue_md_trace_id_note():
     assert "tr-1" in md
     assert "traceId" in md and "优先" in md
     assert "12345" in md
+
+
+# ===== Task 4: render_tb_md =====
+
+def test_render_tb_md_renders_known_fields():
+    m = _load()
+    tb_raw = {
+        "id": "12345", "content": "登录失败", "note": "备注信息",
+        "status": {"name": "进行中"}, "created_at": "2026-07-20T10:00:00",
+        "updated_at": "2026-07-20T11:00:00",
+        "customfields": [{"name": "entCode", "value": "EC1"}],
+    }
+    md = m.render_tb_md(tb_raw, "12345")
+    assert "12345" in md
+    assert "登录失败" in md
+    assert "备注信息" in md
+    assert "EC1" in md
+
+
+def test_render_tb_md_handles_minimal():
+    m = _load()
+    md = m.render_tb_md({"id": "99", "content": "标题"}, "99")
+    assert "99" in md and "标题" in md
