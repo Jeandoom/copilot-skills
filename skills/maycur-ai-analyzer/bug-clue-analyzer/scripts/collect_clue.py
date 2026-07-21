@@ -128,3 +128,52 @@ def render_tb_md(tb_raw: dict, tb_id: str) -> str:
             lines.append(f"- {k}: {v}")
         lines.append("")
     return "\n".join(lines) + "\n"
+
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except (AttributeError, OSError):
+        pass
+
+    p = argparse.ArgumentParser(description="bug-clue 收集：校验+时间窗+产出")
+    p.add_argument("--input", required=True, help="payload JSON 文件路径（或 - 读 stdin）")
+    args = p.parse_args(argv)
+
+    if args.input == "-":
+        raw = sys.stdin.read()
+    else:
+        raw = Path(args.input).read_text(encoding="utf-8")
+    payload = json.loads(raw)
+
+    fields = payload.get("fields", {})
+    ok, missing = validate_fields(fields)
+    if not ok:
+        print("❌ 必填校验失败，缺失: " + ", ".join(missing), file=sys.stderr)
+        print("   请向用户索取上述字段（除非已获取 traceId）", file=sys.stderr)
+        return 1
+
+    source = payload.get("source", "dialogue")
+    occurred = fields.get("发生时间") or None
+    tw = compute_time_window(source, occurred)
+
+    out_dir = Path(payload["output_dir"])
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "clue.md").write_text(render_clue_md(payload, tw), encoding="utf-8")
+
+    if source == "tb" and payload.get("tb_id") and payload.get("tb_raw"):
+        (out_dir / f"{payload['tb_id']}.md").write_text(
+            render_tb_md(payload["tb_raw"], payload["tb_id"]), encoding="utf-8")
+
+    print(f"✅ clue.md 已生成（时间窗 {tw[0]} ~ {tw[1]}）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

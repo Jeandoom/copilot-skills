@@ -148,3 +148,50 @@ def test_render_tb_md_handles_minimal():
     m = _load()
     md = m.render_tb_md({"id": "99", "content": "标题"}, "99")
     assert "99" in md and "标题" in md
+
+
+# ===== Task 5: main =====
+
+def _valid_payload(output_dir):
+    return {
+        "bug_id": "bug-20260721-x", "source": "dialogue", "tb_id": "", "summary": "登录报错",
+        "fields": {"entCode": "EC1", "单据号": "BX1", "环境": "prod",
+                   "异常代码": "", "异常提示": "", "traceId": "", "发生时间": "", "env_source": "用户明确"},
+        "output_dir": str(output_dir),
+    }
+
+
+def test_main_writes_clue_md(tmp_path):
+    m = _load()
+    inp = tmp_path / "input.json"
+    inp.write_text(json.dumps(_valid_payload(tmp_path / "clue")), encoding="utf-8")
+    code = m.main(["--input", str(inp)])
+    assert code == 0
+    assert (tmp_path / "clue" / "clue.md").is_file()
+
+
+def test_main_writes_tb_md_when_tb(tmp_path):
+    m = _load()
+    payload = _valid_payload(tmp_path / "clue")
+    payload.update({"source": "tb", "tb_id": "12345",
+                    "fields": {**payload["fields"], "发生时间": "2026-07-20T14:30:00"},
+                    "tb_raw": {"id": "12345", "content": "TB标题"}})
+    inp = tmp_path / "input.json"
+    inp.write_text(json.dumps(payload), encoding="utf-8")
+    code = m.main(["--input", str(inp)])
+    assert code == 0
+    assert (tmp_path / "clue" / "clue.md").is_file()
+    assert (tmp_path / "clue" / "12345.md").is_file()
+
+
+def test_main_validation_fail_exits_1(tmp_path, capsys):
+    m = _load()
+    payload = _valid_payload(tmp_path / "clue")
+    payload["fields"] = {"entCode": "", "单据号": "", "环境": "", "异常代码": "",
+                          "异常提示": "", "traceId": "", "发生时间": ""}
+    inp = tmp_path / "input.json"
+    inp.write_text(json.dumps(payload), encoding="utf-8")
+    code = m.main(["--input", str(inp)])
+    assert code == 1
+    err = capsys.readouterr().err
+    assert "entCode" in err
