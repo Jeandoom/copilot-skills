@@ -159,3 +159,67 @@ def test_cmd_trace_empty_observations(capsys):
     import json
     data = json.loads(capsys.readouterr().out)
     assert data["observations"] == []
+
+
+# ---------- Task 3: cmd_traces ----------
+
+def _make_list_result(traces, total_pages=1):
+    """造 api.trace.list 返回：data + meta.total_pages。"""
+    return SimpleNamespace(data=traces, meta=SimpleNamespace(total_pages=total_pages))
+
+
+def _traces_args(**overrides):
+    """造 cmd_traces 的 args 默认值（避免 MagicMock 污染）。"""
+    defaults = {
+        "frm": "2026-07-20T00:00:00", "to": "2026-07-21T00:00:00",
+        "env": "", "name": None, "tag": None, "session": None, "user": None,
+        "limit": 100,
+    }
+    defaults.update(overrides)
+    return SimpleNamespace(**defaults)
+
+
+def test_cmd_traces_paginates_multiple_pages(capsys):
+    m = _load()
+    pages = [
+        _make_list_result([_make_trace(id="t1"), _make_trace(id="t2")], total_pages=2),
+        _make_list_result([_make_trace(id="t3")], total_pages=2),
+    ]
+    fake_lf = mock.MagicMock()
+    fake_lf.api.trace.list.side_effect = pages
+    with mock.patch.object(m, "init_client", return_value=fake_lf):
+        m.cmd_traces(_traces_args())
+    import json
+    assert fake_lf.api.trace.list.call_count == 2
+    data = json.loads(capsys.readouterr().out)
+    assert len(data["traces"]) == 3
+    assert data["total"] == 3
+
+
+def test_cmd_traces_env_filter(capsys):
+    m = _load()
+    traces = [
+        _make_trace(id="t1", metadata={"resourceAttributes": {"langfuse.environment": "SIT"}}),
+        _make_trace(id="t2", metadata={"resourceAttributes": {"langfuse.environment": "PROD"}}),
+        _make_trace(id="t3", metadata={"resourceAttributes": {"langfuse.environment": "SIT"}}),
+    ]
+    fake_lf = mock.MagicMock()
+    fake_lf.api.trace.list.return_value = _make_list_result(traces, total_pages=1)
+    with mock.patch.object(m, "init_client", return_value=fake_lf):
+        m.cmd_traces(_traces_args(env="SIT"))
+    import json
+    data = json.loads(capsys.readouterr().out)
+    assert len(data["traces"]) == 2
+    assert all(t["env"] == "SIT" for t in data["traces"])
+
+
+def test_cmd_traces_limit_truncation(capsys):
+    m = _load()
+    traces = [_make_trace(id=f"t{i}") for i in range(10)]
+    fake_lf = mock.MagicMock()
+    fake_lf.api.trace.list.return_value = _make_list_result(traces, total_pages=1)
+    with mock.patch.object(m, "init_client", return_value=fake_lf):
+        m.cmd_traces(_traces_args(limit=5))
+    import json
+    data = json.loads(capsys.readouterr().out)
+    assert len(data["traces"]) == 5

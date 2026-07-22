@@ -106,3 +106,45 @@ def cmd_trace(args) -> None:
     lf = init_client()
     trace = lf.api.trace.get(trace_id=args.id)
     print(json.dumps(summarize_trace(trace), ensure_ascii=False, indent=2))
+
+
+def cmd_traces(args) -> None:
+    """列 trace，自动翻页（page=N）+ 环境过滤 + limit 截断。
+
+    踩坑：next_page_token 始终 None，必须用 page=N 整数翻页。
+    list 返回的 trace 不含完整 observations——这里只输出摘要。
+    """
+    lf = init_client()
+    frm, to = parse_iso_range(args.frm, args.to)
+    env_filter = (args.env or "").strip().upper()
+    limit = args.limit if args.limit and args.limit > 0 else 100
+
+    kw = {"limit": 100, "from_timestamp": frm, "to_timestamp": to}
+    if getattr(args, "name", None):
+        kw["name"] = args.name
+    if getattr(args, "tag", None):
+        kw["tags"] = [args.tag]
+    if getattr(args, "session", None):
+        kw["session_id"] = args.session
+    if getattr(args, "user", None):
+        kw["user_id"] = args.user
+
+    collected = []
+    page = 0
+    total_pages = 1
+    while page < total_pages and len(collected) < limit:
+        page += 1
+        result = lf.api.trace.list(page=page, **kw)
+        traces = getattr(result, "data", None) or []
+        meta = getattr(result, "meta", None)
+        if meta is not None:
+            total_pages = getattr(meta, "total_pages", 1) or 1
+        for t in traces:
+            if env_filter and extract_env(t).upper() != env_filter:
+                continue
+            collected.append(summarize_trace(t, with_observations=False))
+            if len(collected) >= limit:
+                break
+
+    print(json.dumps({"total": len(collected), "traces": collected},
+                     ensure_ascii=False, indent=2))
