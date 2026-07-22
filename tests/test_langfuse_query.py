@@ -309,3 +309,59 @@ def test_cmd_errors_limit_truncation(capsys):
 
     data = json.loads(capsys.readouterr().out)
     assert data["total_errors"] == 2
+
+
+# ---------- Task 5: cmd_session + main ----------
+
+def test_cmd_session_sorts_by_timestamp(capsys):
+    m = _load()
+    import json
+    t_late = _make_trace(id="t1", timestamp=datetime(2026, 7, 21, 10, tzinfo=timezone.utc))
+    t_early = _make_trace(id="t2", timestamp=datetime(2026, 7, 20, 10, tzinfo=timezone.utc))
+    fake_lf = mock.MagicMock()
+    fake_lf.api.trace.list.return_value = _make_list_result([t_late, t_early], total_pages=1)
+    with mock.patch.object(m, "init_client", return_value=fake_lf):
+        m.cmd_session(SimpleNamespace(id="s1", limit=50))
+    data = json.loads(capsys.readouterr().out)
+    assert data["session_id"] == "s1"
+    assert data["traces"][0]["id"] == "t2"  # early 在前
+    assert data["traces"][1]["id"] == "t1"
+
+
+def test_main_trace_dispatch(capsys):
+    m = _load()
+    fake_lf = mock.MagicMock()
+    fake_lf.api.trace.get.return_value = _make_trace(id="x", observations=[])
+    with mock.patch.object(m, "init_client", return_value=fake_lf):
+        code = m.main(["trace", "--id", "x"])
+    assert code == 0
+    fake_lf.api.trace.get.assert_called_once_with(trace_id="x")
+
+
+def test_main_errors_dispatch(capsys):
+    m = _load()
+    fake_lf = mock.MagicMock()
+    fake_lf.api.trace.list.return_value = _make_list_result([], total_pages=1)
+    with mock.patch.object(m, "init_client", return_value=fake_lf):
+        code = m.main(["errors", "--from", "2026-07-20T00:00:00",
+                       "--to", "2026-07-21T00:00:00"])
+    assert code == 0
+
+
+def test_main_traces_dispatch(capsys):
+    m = _load()
+    fake_lf = mock.MagicMock()
+    fake_lf.api.trace.list.return_value = _make_list_result([], total_pages=1)
+    with mock.patch.object(m, "init_client", return_value=fake_lf):
+        code = m.main(["traces", "--from", "2026-07-20T00:00:00",
+                       "--to", "2026-07-21T00:00:00", "--env", "SIT"])
+    assert code == 0
+
+
+def test_main_session_dispatch(capsys):
+    m = _load()
+    fake_lf = mock.MagicMock()
+    fake_lf.api.trace.list.return_value = _make_list_result([], total_pages=1)
+    with mock.patch.object(m, "init_client", return_value=fake_lf):
+        code = m.main(["session", "--id", "s1"])
+    assert code == 0

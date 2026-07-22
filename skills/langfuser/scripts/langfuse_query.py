@@ -198,3 +198,64 @@ def cmd_errors(args) -> None:
 
     print(json.dumps({"total_errors": len(errors), "errors": errors},
                      ensure_ascii=False, indent=2))
+
+
+def cmd_session(args) -> None:
+    """场景 2：session 查询，列出 session 内所有 trace（按时间排序）。"""
+    lf = init_client()
+    result = lf.api.trace.list(session_id=args.id,
+                               limit=args.limit if args.limit > 0 else 50)
+    traces = getattr(result, "data", None) or []
+    # 按 timestamp 升序（ISO 字符串字典序 = 时间序）
+    traces_sorted = sorted(traces, key=lambda t: _iso(getattr(t, "timestamp", None)))
+    print(json.dumps({
+        "session_id": args.id,
+        "total": len(traces_sorted),
+        "traces": [summarize_trace(t, with_observations=False) for t in traces_sorted],
+    }, ensure_ascii=False, indent=2))
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except (AttributeError, OSError):
+        pass
+
+    import argparse
+    p = argparse.ArgumentParser(description="langfuser 查询辅助")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    pt = sub.add_parser("trace", help="单 trace 详情")
+    pt.add_argument("--id", required=True)
+    pt.set_defaults(func=cmd_trace)
+
+    ptr = sub.add_parser("traces", help="列 trace（自动翻页）")
+    ptr.add_argument("--from", required=True, dest="frm")
+    ptr.add_argument("--to", required=True)
+    ptr.add_argument("--env", default="")
+    ptr.add_argument("--name")
+    ptr.add_argument("--tag")
+    ptr.add_argument("--session")
+    ptr.add_argument("--user")
+    ptr.add_argument("--limit", type=int, default=100)
+    ptr.set_defaults(func=cmd_traces)
+
+    pe = sub.add_parser("errors", help="错误定位")
+    pe.add_argument("--from", required=True, dest="frm")
+    pe.add_argument("--to", required=True)
+    pe.add_argument("--env", default="")
+    pe.add_argument("--limit", type=int, default=50)
+    pe.set_defaults(func=cmd_errors)
+
+    ps = sub.add_parser("session", help="session 查询")
+    ps.add_argument("--id", required=True)
+    ps.add_argument("--limit", type=int, default=50)
+    ps.set_defaults(func=cmd_session)
+
+    args = p.parse_args(argv)
+    args.func(args)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

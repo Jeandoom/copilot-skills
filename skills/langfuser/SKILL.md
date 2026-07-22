@@ -29,6 +29,31 @@ description: Langfuse LLM 可观测性查询与分析。通过 trace 追踪、se
 - [ ] 检查 `langfuse` SDK 是否已安装，未安装则执行 `pip install langfuse`
 - [ ] 用配置初始化 Langfuse 客户端，验证连通性
 
+## 常用查询脚本（优先用它，省 token + 避免踩坑）
+
+`langfuse_query.py` 封装了 4 场景查询的 SDK 样板（凭据加载/翻页/ERROR 检测/环境过滤），**优先用它**，勿手敲 SDK：
+
+```bash
+# 场景 1：单 trace 详情（含 observations + usage）
+python <skill-dir>/scripts/langfuse_query.py trace --id <trace_id>
+
+# 列 trace（自动翻页 + 环境过滤）
+python <skill-dir>/scripts/langfuse_query.py traces --from <ISO> --to <ISO> \
+    [--env SIT] [--name smart-filler] [--tag audit] \
+    [--session <id>] [--user <id>] [--limit 100]
+
+# 场景 3：错误定位（list + 逐条 trace.get + ERROR 检测 + 环境过滤）
+python <skill-dir>/scripts/langfuse_query.py errors --from <ISO> --to <ISO> \
+    [--env SIT] [--limit 50]
+
+# 场景 2：session 查询（按时间排序）
+python <skill-dir>/scripts/langfuse_query.py session --id <session_id> [--limit 50]
+```
+
+`--from`/`--to` 接 ISO 字符串（如 `2026-07-20T00:00:00`），naive 自动加 UTC。输出 JSON。
+
+**何时直接用 SDK**：场景 4（性能指标 SQL）、脚本覆盖不了的特殊查询（自定义 metrics）、需要观察 API 原始返回调试时。下方「可用查询方式」列出 SDK API 供此场景参考。
+
 ## 可用查询方式
 
 通过 `langfuse` Python SDK 的 API 客户端查询：
