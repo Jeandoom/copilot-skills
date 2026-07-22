@@ -148,3 +148,53 @@ def cmd_traces(args) -> None:
 
     print(json.dumps({"total": len(collected), "traces": collected},
                      ensure_ascii=False, indent=2))
+
+
+def cmd_errors(args) -> None:
+    """场景 3：错误定位。list + 逐条 trace.get + ERROR 检测。
+
+    踩坑：list 返回的 observations 是字符串 ID，必须 trace.get 拿对象才能查 status。
+    环境过滤在 trace.get 前做（基于 list 返回的 metadata），避免无谓的 get 调用。
+    """
+    lf = init_client()
+    frm, to = parse_iso_range(args.frm, args.to)
+    env_filter = (args.env or "").strip().upper()
+    limit = args.limit if args.limit and args.limit > 0 else 50
+
+    kw = {"limit": 100, "from_timestamp": frm, "to_timestamp": to}
+
+    errors = []
+    page = 0
+    total_pages = 1
+    while page < total_pages and len(errors) < limit:
+        page += 1
+        result = lf.api.trace.list(page=page, **kw)
+        list_traces = getattr(result, "data", None) or []
+        meta = getattr(result, "meta", None)
+        if meta is not None:
+            total_pages = getattr(meta, "total_pages", 1) or 1
+
+        for t in list_traces:
+            if len(errors) >= limit:
+                break
+            t_env = extract_env(t)
+            if env_filter and t_env.upper() != env_filter:
+                continue
+            # list 返回的 observations 是字符串 ID，必须 get 拿对象
+            detail = lf.api.trace.get(trace_id=getattr(t, "id", ""))
+            for obs in (getattr(detail, "observations", None) or []):
+                if getattr(obs, "status", "") == "ERROR":
+                    errors.append({
+                        "trace_id": getattr(detail, "id", "") or "",
+                        "trace_name": getattr(detail, "name", "") or "",
+                        "obs_id": getattr(obs, "id", "") or "",
+                        "obs_name": getattr(obs, "name", "") or "",
+                        "status_message": getattr(obs, "status_message", "") or "",
+                        "env": t_env,
+                        "timestamp": _iso(getattr(obs, "start_time", None)),
+                    })
+                    if len(errors) >= limit:
+                        break
+
+    print(json.dumps({"total_errors": len(errors), "errors": errors},
+                     ensure_ascii=False, indent=2))

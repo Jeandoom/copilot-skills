@@ -223,3 +223,89 @@ def test_cmd_traces_limit_truncation(capsys):
     import json
     data = json.loads(capsys.readouterr().out)
     assert len(data["traces"]) == 5
+
+
+# ---------- Task 4: cmd_errors ----------
+
+def _errors_args(**overrides):
+    defaults = {
+        "frm": "2026-07-20T00:00:00", "to": "2026-07-21T00:00:00",
+        "env": "", "limit": 50,
+    }
+    defaults.update(overrides)
+    return SimpleNamespace(**defaults)
+
+
+def test_cmd_errors_only_returns_error_traces(capsys):
+    m = _load()
+    import json
+    list_traces = [_make_trace(id="t1"), _make_trace(id="t2")]
+    err_obs = _make_obs(id="o1", name="gen", status="ERROR",
+                        status_message="TimeoutException")
+    ok_obs = _make_obs(id="o2", name="gen", status="OK")
+
+    def fake_get(trace_id):
+        if trace_id == "t1":
+            return _make_trace(id="t1", name="trace-1", observations=[err_obs])
+        return _make_trace(id="t2", name="trace-2", observations=[ok_obs])
+
+    fake_lf = mock.MagicMock()
+    fake_lf.api.trace.list.return_value = _make_list_result(list_traces, total_pages=1)
+    fake_lf.api.trace.get.side_effect = fake_get
+
+    with mock.patch.object(m, "init_client", return_value=fake_lf):
+        m.cmd_errors(_errors_args())
+
+    data = json.loads(capsys.readouterr().out)
+    assert data["total_errors"] == 1
+    err = data["errors"][0]
+    assert err["trace_id"] == "t1"
+    assert err["obs_name"] == "gen"
+    assert err["status_message"] == "TimeoutException"
+
+
+def test_cmd_errors_env_filter_skips_non_env_traces(capsys):
+    m = _load()
+    import json
+    list_traces = [
+        _make_trace(id="t1", metadata={"resourceAttributes": {"langfuse.environment": "SIT"}}),
+        _make_trace(id="t2", metadata={"resourceAttributes": {"langfuse.environment": "PROD"}}),
+    ]
+    err_obs = _make_obs(status="ERROR", status_message="x")
+
+    def fake_get(trace_id):
+        return _make_trace(id=trace_id, observations=[err_obs])
+
+    fake_lf = mock.MagicMock()
+    fake_lf.api.trace.list.return_value = _make_list_result(list_traces, total_pages=1)
+    fake_lf.api.trace.get.side_effect = fake_get
+
+    with mock.patch.object(m, "init_client", return_value=fake_lf):
+        m.cmd_errors(_errors_args(env="SIT"))
+
+    # env_filter 在 trace.get 前过滤 → t2 不应触发 get
+    assert fake_lf.api.trace.get.call_count == 1
+    data = json.loads(capsys.readouterr().out)
+    assert data["total_errors"] == 1
+    assert data["errors"][0]["env"] == "SIT"
+
+
+def test_cmd_errors_limit_truncation(capsys):
+    m = _load()
+    import json
+    # 3 个 trace，每个有 2 个 ERROR observation → 共 6 个 error，limit=2 截断
+    list_traces = [_make_trace(id=f"t{i}") for i in range(3)]
+    err_obs = [_make_obs(id=f"e{j}", status="ERROR") for j in range(2)]
+
+    def fake_get(trace_id):
+        return _make_trace(id=trace_id, observations=err_obs)
+
+    fake_lf = mock.MagicMock()
+    fake_lf.api.trace.list.return_value = _make_list_result(list_traces, total_pages=1)
+    fake_lf.api.trace.get.side_effect = fake_get
+
+    with mock.patch.object(m, "init_client", return_value=fake_lf):
+        m.cmd_errors(_errors_args(limit=2))
+
+    data = json.loads(capsys.readouterr().out)
+    assert data["total_errors"] == 2
