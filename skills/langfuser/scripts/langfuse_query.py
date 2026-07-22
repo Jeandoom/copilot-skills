@@ -9,6 +9,7 @@
 
 踩坑见 SKILL.md「SDK 踩坑记录」。输出 JSON。
 """
+import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -56,3 +57,52 @@ def extract_env(trace) -> str:
     if not isinstance(ra, dict):
         return ""
     return ra.get("langfuse.environment", "") or ""
+
+
+def _iso(dt) -> str:
+    """datetime/str → ISO 字符串。None → 空串。"""
+    if dt is None:
+        return ""
+    if isinstance(dt, datetime):
+        return dt.isoformat()
+    return str(dt)
+
+
+def _summarize_obs(o) -> dict:
+    """observation 对象 → 可序列化 dict。usage 是 Pydantic Model，用 getattr。"""
+    usage = getattr(o, "usage", None)
+    return {
+        "id": getattr(o, "id", "") or "",
+        "name": getattr(o, "name", "") or "",
+        "type": getattr(o, "type", "") or "",
+        "status": getattr(o, "status", "") or "",
+        "start_time": _iso(getattr(o, "start_time", None)),
+        "end_time": _iso(getattr(o, "end_time", None)),
+        "level": getattr(o, "level", "") or "",
+        "status_message": getattr(o, "status_message", "") or "",
+        "prompt_tokens": getattr(usage, "prompt_tokens", 0) or 0,
+        "completion_tokens": getattr(usage, "completion_tokens", 0) or 0,
+    }
+
+
+def summarize_trace(trace, with_observations: bool = True) -> dict:
+    """trace 对象 → 可序列化 dict。"""
+    result = {
+        "id": getattr(trace, "id", "") or "",
+        "name": getattr(trace, "name", "") or "",
+        "session_id": getattr(trace, "session_id", None) or "",
+        "user_id": getattr(trace, "user_id", None) or "",
+        "timestamp": _iso(getattr(trace, "timestamp", None)),
+        "env": extract_env(trace),
+    }
+    if with_observations:
+        obs_list = getattr(trace, "observations", None) or []
+        result["observations"] = [_summarize_obs(o) for o in obs_list]
+    return result
+
+
+def cmd_trace(args) -> None:
+    """场景 1：单 trace 详情（含 observations）。"""
+    lf = init_client()
+    trace = lf.api.trace.get(trace_id=args.id)
+    print(json.dumps(summarize_trace(trace), ensure_ascii=False, indent=2))

@@ -4,6 +4,7 @@ import importlib.util
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import pytest
@@ -21,31 +22,24 @@ def _load(name="langfuse_q"):
 
 
 def _make_trace(metadata=None, **kw):
-    """造一个最小 trace mock。"""
-    t = mock.MagicMock()
-    t.metadata = metadata
-    for k, v in kw.items():
-        setattr(t, k, v)
-    return t
+    """造一个最小 trace（SimpleNamespace 避免 MagicMock 属性污染）。"""
+    defaults = {
+        "id": "t1", "name": "", "session_id": "", "user_id": "",
+        "timestamp": None, "metadata": metadata, "observations": [],
+    }
+    defaults.update(kw)
+    return SimpleNamespace(**defaults)
 
 
 def _make_obs(**kw):
-    """造一个最小 observation mock。"""
-    o = mock.MagicMock()
+    """造一个最小 observation。"""
     defaults = {
-        "id": "obs-1",
-        "name": "gen",
-        "type": "GENERATION",
-        "status": "OK",
-        "start_time": None,
-        "end_time": None,
-        "level": "DEFAULT",
-        "status_message": "",
+        "id": "obs-1", "name": "gen", "type": "GENERATION",
+        "status": "OK", "start_time": None, "end_time": None,
+        "level": "DEFAULT", "status_message": "", "usage": None,
     }
     defaults.update(kw)
-    for k, v in defaults.items():
-        setattr(o, k, v)
-    return o
+    return SimpleNamespace(**defaults)
 
 
 # ---------- Task 1: _load_credentials ----------
@@ -111,3 +105,57 @@ def test_extract_env_metadata_not_dict():
     m = _load()
     t = _make_trace("not a dict")
     assert m.extract_env(t) == ""
+
+
+# ---------- Task 2: cmd_trace ----------
+
+def _make_usage(**kw):
+    defaults = {"prompt_tokens": 100, "completion_tokens": 50}
+    defaults.update(kw)
+    return SimpleNamespace(**defaults)
+
+
+def test_cmd_trace_outputs_full_json(capsys):
+    m = _load()
+    obs = _make_obs(
+        id="o1", name="gen1", type="GENERATION", status="OK",
+        start_time=datetime(2026, 7, 20, 10, 0, tzinfo=timezone.utc),
+        end_time=datetime(2026, 7, 20, 10, 1, tzinfo=timezone.utc),
+        level="DEFAULT", status_message="",
+        usage=_make_usage(prompt_tokens=200, completion_tokens=80),
+    )
+    trace = _make_trace(
+        id="t1", name="my-trace",
+        session_id="s1", user_id="u1",
+        timestamp=datetime(2026, 7, 20, 9, 55, tzinfo=timezone.utc),
+        metadata={"resourceAttributes": {"langfuse.environment": "SIT"}},
+        observations=[obs],
+    )
+    fake_lf = mock.MagicMock()
+    fake_lf.api.trace.get.return_value = trace
+    with mock.patch.object(m, "init_client", return_value=fake_lf):
+        m.cmd_trace(mock.MagicMock(id="t1"))
+    out = capsys.readouterr().out
+    import json
+    data = json.loads(out)
+    assert data["id"] == "t1"
+    assert data["name"] == "my-trace"
+    assert data["session_id"] == "s1"
+    assert data["env"] == "SIT"
+    assert data["timestamp"].startswith("2026-07-20")
+    assert len(data["observations"]) == 1
+    o = data["observations"][0]
+    assert o["id"] == "o1" and o["status"] == "OK"
+    assert o["prompt_tokens"] == 200 and o["completion_tokens"] == 80
+
+
+def test_cmd_trace_empty_observations(capsys):
+    m = _load()
+    trace = _make_trace(id="t2", name="x", observations=[])
+    fake_lf = mock.MagicMock()
+    fake_lf.api.trace.get.return_value = trace
+    with mock.patch.object(m, "init_client", return_value=fake_lf):
+        m.cmd_trace(mock.MagicMock(id="t2"))
+    import json
+    data = json.loads(capsys.readouterr().out)
+    assert data["observations"] == []
