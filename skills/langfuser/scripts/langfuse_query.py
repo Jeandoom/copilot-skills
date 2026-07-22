@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""langfuser 查询辅助 — 封装 Langfuse SDK 调用样板，避免重复踩坑。
+
+子命令:
+  trace   --id <trace_id>                          单 trace 详情（含 observations）
+  traces  --from <ISO> --to <ISO> [过滤选项]        列 trace（自动翻页）
+  errors  --from <ISO> --to <ISO> [--env E]        错误定位（list + 逐条 get + ERROR 检测）
+  session --id <session_id>                        session 查询
+
+踩坑见 SKILL.md「SDK 踩坑记录」。输出 JSON。
+"""
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+# 共享凭证包路径
+_REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
+_SCRIPTS_DIR = _REPO_ROOT / "scripts"
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+
+from credentials.store import get_credential
+
+
+def _load_credentials() -> dict:
+    """从共享 .env 读 Langfuse 凭据（LANGFUSE_PUBLIC_KEY/SECRET_KEY/HOST）。"""
+    return {
+        "public_key": get_credential("LANGFUSE", "PUBLIC_KEY"),
+        "secret_key": get_credential("LANGFUSE", "SECRET_KEY"),
+        "host": get_credential("LANGFUSE", "HOST"),
+    }
+
+
+def init_client():
+    """构造 Langfuse 客户端。lazy import SDK（避免测试时强依赖）。"""
+    from langfuse import Langfuse
+    return Langfuse(**_load_credentials())
+
+
+def parse_iso_range(frm: str, to: str) -> tuple[datetime, datetime]:
+    """ISO 字符串 → (start, end) datetime。naive 输入自动加 UTC。"""
+    def _parse(s: str) -> datetime:
+        dt = datetime.fromisoformat(s.replace("Z", ""))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    return _parse(frm), _parse(to)
+
+
+def extract_env(trace) -> str:
+    """从 trace.metadata 嵌套路径取 langfuse.environment。缺失返回空串。"""
+    md = getattr(trace, "metadata", None)
+    if not isinstance(md, dict):
+        return ""
+    ra = md.get("resourceAttributes", {})
+    if not isinstance(ra, dict):
+        return ""
+    return ra.get("langfuse.environment", "") or ""
