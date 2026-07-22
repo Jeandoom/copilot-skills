@@ -152,3 +152,96 @@ def test_assemble_artifact_empty_raw():
     assert art["row_count"] == 0
     assert art["discovered_trace_ids"] == []
     assert art["raw_data"] == []
+
+
+# ---------- Task 2: main CLI ----------
+
+def test_main_orchestration_mode(tmp_path):
+    m = _load()
+    (tmp_path / "clue.md").write_text(_CLUE_MD, encoding="utf-8")
+    (tmp_path / "lf.json").write_text(
+        json.dumps([{"id": "abc123def456abcd", "name": "gen"}]), encoding="utf-8")
+    (tmp_path / "sls.json").write_text(
+        json.dumps([{"content": "trace=80c6ca996caa6cf4 err"}]), encoding="utf-8")
+    out_dir = tmp_path / "logs"
+    code = m.main([
+        "--clue", str(tmp_path / "clue.md"),
+        "--langfuse-result", str(tmp_path / "lf.json"),
+        "--sls-result", str(tmp_path / "sls.json"),
+        "--output-dir", str(out_dir),
+    ])
+    assert code == 0
+    lf = json.loads((out_dir / "langfuse-trace.json").read_text(encoding="utf-8"))
+    sls = json.loads((out_dir / "sls-logs.json").read_text(encoding="utf-8"))
+    assert lf["query_conditions"]["trace_id"] == "abc123def456abcd"
+    assert lf["row_count"] == 1
+    assert lf["discovered_trace_ids"] == []
+    assert sls["row_count"] == 1
+    assert sls["discovered_trace_ids"] == ["80c6ca996caa6cf4"]
+
+
+def test_main_independent_mode_sls_only(tmp_path):
+    m = _load()
+    (tmp_path / "sls.json").write_text(
+        json.dumps([{"content": "trace=aabbccddeeff0011"}]), encoding="utf-8")
+    out_dir = tmp_path / "logs"
+    code = m.main([
+        "--conditions", '{"trace_id":"","ent_code":"EC1","keywords":["NPE"]}',
+        "--sls-result", str(tmp_path / "sls.json"),
+        "--output-dir", str(out_dir),
+    ])
+    assert code == 0
+    lf = json.loads((out_dir / "langfuse-trace.json").read_text(encoding="utf-8"))
+    assert lf["row_count"] == 0  # 无 langfuse 结果
+    sls = json.loads((out_dir / "sls-logs.json").read_text(encoding="utf-8"))
+    assert sls["row_count"] == 1
+    assert sls["discovered_trace_ids"] == ["aabbccddeeff0011"]
+
+
+def test_main_missing_result_files(tmp_path):
+    m = _load()
+    (tmp_path / "clue.md").write_text(_CLUE_MD, encoding="utf-8")
+    out_dir = tmp_path / "logs"
+    code = m.main([
+        "--clue", str(tmp_path / "clue.md"),
+        "--output-dir", str(out_dir),
+    ])
+    assert code == 0
+    lf = json.loads((out_dir / "langfuse-trace.json").read_text(encoding="utf-8"))
+    sls = json.loads((out_dir / "sls-logs.json").read_text(encoding="utf-8"))
+    assert lf["row_count"] == 0
+    assert sls["row_count"] == 0
+
+
+def test_main_clue_and_conditions_mutex(tmp_path):
+    m = _load()
+    (tmp_path / "clue.md").write_text(_CLUE_MD, encoding="utf-8")
+    code = m.main([
+        "--clue", str(tmp_path / "clue.md"),
+        "--conditions", '{"trace_id":"x"}',
+        "--output-dir", str(tmp_path),
+    ])
+    assert code == 1
+
+
+def test_main_neither_clue_nor_conditions(tmp_path):
+    m = _load()
+    code = m.main(["--output-dir", str(tmp_path)])
+    assert code == 1
+
+
+def test_main_langfuse_dict_result_unwrapped(tmp_path):
+    """langfuse_query.py trace --id 输出单 dict（非 list）→ 应包成 list。"""
+    m = _load()
+    (tmp_path / "clue.md").write_text(_CLUE_MD, encoding="utf-8")
+    (tmp_path / "lf.json").write_text(
+        json.dumps({"id": "abc123def456abcd", "observations": []}), encoding="utf-8")
+    out_dir = tmp_path / "logs"
+    code = m.main([
+        "--clue", str(tmp_path / "clue.md"),
+        "--langfuse-result", str(tmp_path / "lf.json"),
+        "--output-dir", str(out_dir),
+    ])
+    assert code == 0
+    lf = json.loads((out_dir / "langfuse-trace.json").read_text(encoding="utf-8"))
+    assert lf["row_count"] == 1  # 单 dict → 包成 1 元素 list

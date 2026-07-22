@@ -99,3 +99,89 @@ def assemble_artifact(conditions: dict, raw_data: list, extract_ids: bool = Fals
         "row_count": len(raw_data),
         "raw_data": raw_data,
     }
+
+
+def _read_result(path: str) -> list:
+    """读查询结果 JSON 文件 → list。不存在/空/非JSON → []。
+
+    支持的格式：
+      - list（sls query / langfuse traces 直接输出）
+      - dict（langfuse trace 单条）→ 包成 [dict]
+      - {"data": list} / {"traces": list} / {"errors": list} → 解包
+    """
+    if not path:
+        return []
+    p = Path(path)
+    if not p.is_file():
+        return []
+    text = p.read_text(encoding="utf-8").strip()
+    if not text:
+        return []
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return []
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        for key in ("data", "traces", "errors"):
+            v = data.get(key)
+            if isinstance(v, list):
+                return v
+        return [data]
+    return []
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except (AttributeError, OSError):
+        pass
+
+    import argparse
+    p = argparse.ArgumentParser(description="log-analyzer 物料组装")
+    p.add_argument("--clue", help="clue.md 路径（编排模式）")
+    p.add_argument("--conditions", help="query_conditions JSON 字符串（独立模式）")
+    p.add_argument("--langfuse-result", help="langfuse 查询结果 JSON 文件路径")
+    p.add_argument("--sls-result", help="SLS 查询结果 JSON 文件路径")
+    p.add_argument("--output-dir", required=True, help="物料输出目录")
+    args = p.parse_args(argv)
+
+    # 互斥校验：--clue 和 --conditions 必须二选一
+    if args.clue and args.conditions:
+        print("❌ --clue 和 --conditions 互斥，不能同时传", file=sys.stderr)
+        return 1
+    if not args.clue and not args.conditions:
+        print("❌ 必须传 --clue（编排模式）或 --conditions（独立模式）之一", file=sys.stderr)
+        return 1
+
+    # 获取 query_conditions
+    if args.clue:
+        conditions = parse_clue_md(args.clue)
+    else:
+        conditions = json.loads(args.conditions)
+
+    # 读查询结果（缺失 → 空列表）
+    lf_raw = _read_result(args.langfuse_result)
+    sls_raw = _read_result(args.sls_result)
+
+    # 组装（langfuse 不提 traceId；sls 提取）
+    lf_artifact = assemble_artifact(conditions, lf_raw, extract_ids=False)
+    sls_artifact = assemble_artifact(conditions, sls_raw, extract_ids=True)
+
+    # 写文件
+    out_dir = Path(args.output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "langfuse-trace.json").write_text(
+        json.dumps(lf_artifact, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out_dir / "sls-logs.json").write_text(
+        json.dumps(sls_artifact, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    sls_tid_count = len(sls_artifact["discovered_trace_ids"])
+    print(f"✅ logs/langfuse-trace.json ({lf_artifact['row_count']} rows)")
+    print(f"✅ logs/sls-logs.json ({sls_artifact['row_count']} rows, {sls_tid_count} traceIds)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
