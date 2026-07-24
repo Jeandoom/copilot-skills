@@ -80,7 +80,7 @@ def install(agent: str) -> Path:
 def check_aliyun_cli() -> tuple[bool, str]:
     """返回 (是否可用, 版本/错误描述)。绝不读 AK/SK。"""
     try:
-        out = subprocess.run(["aliyun", "version"], capture_output=True, text=True, timeout=10)
+        out = subprocess.run(["aliyun", "version"], capture_output=True, text=True, encoding="utf-8", timeout=10)
         return (out.returncode == 0, (out.stdout or out.stderr).strip())
     except FileNotFoundError:
         return (False, "未安装")

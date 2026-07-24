@@ -50,7 +50,7 @@ def run(project: str, logstore: str, query: str, frm: int, to: int, line: int = 
     cmd = ["aliyun", "sls", "get-logs-v2", "--project", project, "--logstore", logstore,
            "--from", str(frm), "--to", str(to), "--query", query,
            "--line", str(line), "--user-agent", _ua()]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=120)
     if r.returncode != 0:
         raise SystemExit(f"aliyun 调用失败:\n{r.stderr[:500]}")
     return json.loads(r.stdout).get("data", [])
@@ -58,7 +58,7 @@ def run(project: str, logstore: str, query: str, frm: int, to: int, line: int = 
 
 def cmd_projects(a):
     r = subprocess.run(["aliyun", "sls", "list-project", "--user-agent", _ua()],
-                       capture_output=True, text=True, timeout=60)
+                       capture_output=True, text=True, encoding="utf-8", timeout=60)
     if r.returncode != 0:
         raise SystemExit(r.stderr[:500])
     for p in json.loads(r.stdout).get("projects", []):
@@ -67,7 +67,7 @@ def cmd_projects(a):
 
 def cmd_logstores(a):
     r = subprocess.run(["aliyun", "sls", "list-log-stores", "--project", a.project,
-                        "--user-agent", _ua()], capture_output=True, text=True, timeout=60)
+                        "--user-agent", _ua()], capture_output=True, text=True, encoding="utf-8", timeout=60)
     if r.returncode != 0:
         raise SystemExit(r.stderr[:500])
     for s in json.loads(r.stdout).get("logstores", []):
