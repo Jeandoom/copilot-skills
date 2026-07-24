@@ -132,6 +132,7 @@ def cmd_traces(args) -> None:
     collected = []
     page = 0
     total_pages = 1
+    want_obs = bool(getattr(args, "with_observations", False))
     while page < total_pages and len(collected) < limit:
         page += 1
         result = lf.api.trace.list(page=page, **kw)
@@ -142,7 +143,11 @@ def cmd_traces(args) -> None:
         for t in traces:
             if env_filter and extract_env(t).upper() != env_filter:
                 continue
-            collected.append(summarize_trace(t, with_observations=False))
+            # list 返回的 observations 是字符串 ID（踩坑 #10），要看真实 observation
+            # 对象必须 trace.get。只在需要时 + 命中过滤后才调，避免无谓请求。
+            if want_obs:
+                t = lf.api.trace.get(trace_id=getattr(t, "id", ""))
+            collected.append(summarize_trace(t, with_observations=want_obs))
             if len(collected) >= limit:
                 break
 
@@ -238,6 +243,8 @@ def main(argv: list[str] | None = None) -> int:
     ptr.add_argument("--session")
     ptr.add_argument("--user")
     ptr.add_argument("--limit", type=int, default=100)
+    ptr.add_argument("--with-observations", action="store_true",
+                     help="逐条 trace.get 拉 observation 详情（N 次 API 调用）")
     ptr.set_defaults(func=cmd_traces)
 
     pe = sub.add_parser("errors", help="错误定位")

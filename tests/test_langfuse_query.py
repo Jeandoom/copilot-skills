@@ -173,7 +173,7 @@ def _traces_args(**overrides):
     defaults = {
         "frm": "2026-07-20T00:00:00", "to": "2026-07-21T00:00:00",
         "env": "", "name": None, "tag": None, "session": None, "user": None,
-        "limit": 100,
+        "limit": 100, "with_observations": False,
     }
     defaults.update(overrides)
     return SimpleNamespace(**defaults)
@@ -223,6 +223,51 @@ def test_cmd_traces_limit_truncation(capsys):
     import json
     data = json.loads(capsys.readouterr().out)
     assert len(data["traces"]) == 5
+
+
+def test_cmd_traces_with_observations_fetches_detail(capsys):
+    """--with-observations → 逐条 trace.get 拿对象，输出含 observations。"""
+    m = _load()
+    import json
+    list_traces = [_make_trace(id="t1"), _make_trace(id="t2")]
+    obs = _make_obs(id="o1", name="gen", type="GENERATION", status="OK")
+    def fake_get(trace_id):
+        return _make_trace(id=trace_id, observations=[obs])
+    fake_lf = mock.MagicMock()
+    fake_lf.api.trace.list.return_value = _make_list_result(list_traces, total_pages=1)
+    fake_lf.api.trace.get.side_effect = fake_get
+    with mock.patch.object(m, "init_client", return_value=fake_lf):
+        m.cmd_traces(_traces_args(with_observations=True))
+    assert fake_lf.api.trace.get.call_count == 2
+    data = json.loads(capsys.readouterr().out)
+    assert all("observations" in t for t in data["traces"])
+    assert data["traces"][0]["observations"][0]["id"] == "o1"
+
+
+def test_cmd_traces_with_observations_lazy_env_filter(capsys):
+    """flag + env 过滤 → 只对 env 命中的 trace 调 get（lazy）。"""
+    m = _load()
+    list_traces = [
+        _make_trace(id="t1", metadata={"resourceAttributes": {"langfuse.environment": "SIT"}}),
+        _make_trace(id="t2", metadata={"resourceAttributes": {"langfuse.environment": "PROD"}}),
+    ]
+    fake_lf = mock.MagicMock()
+    fake_lf.api.trace.list.return_value = _make_list_result(list_traces, total_pages=1)
+    fake_lf.api.trace.get.side_effect = lambda trace_id: _make_trace(id=trace_id, observations=[])
+    with mock.patch.object(m, "init_client", return_value=fake_lf):
+        m.cmd_traces(_traces_args(env="SIT", with_observations=True))
+    # 只 t1 命中 SIT → 只 1 次 get
+    assert fake_lf.api.trace.get.call_count == 1
+
+
+def test_cmd_traces_default_no_get_calls(capsys):
+    """默认（不带 flag）→ 不调 trace.get。"""
+    m = _load()
+    fake_lf = mock.MagicMock()
+    fake_lf.api.trace.list.return_value = _make_list_result([_make_trace(id="t1")], total_pages=1)
+    with mock.patch.object(m, "init_client", return_value=fake_lf):
+        m.cmd_traces(_traces_args())
+    fake_lf.api.trace.get.assert_not_called()
 
 
 # ---------- Task 4: cmd_errors ----------

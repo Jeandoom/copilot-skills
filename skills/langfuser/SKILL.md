@@ -40,7 +40,9 @@ python <skill-dir>/scripts/langfuse_query.py trace --id <trace_id>
 # 列 trace（自动翻页 + 环境过滤）
 python <skill-dir>/scripts/langfuse_query.py traces --from <ISO> --to <ISO> \
     [--env SIT] [--name smart-filler] [--tag audit] \
-    [--session <id>] [--user <id>] [--limit 100]
+    [--session <id>] [--user <id>] [--limit 100] \
+    [--with-observations]  # 逐条 trace.get 拉 observation 详情（N 次 API 调用，慢）
+# 默认 list 只回字符串 ID（踩坑 #10）。要看 observation name/status/usage 映射代码函数时加该 flag。
 
 # 场景 3：错误定位（list + 逐条 trace.get + ERROR 检测 + 环境过滤）
 python <skill-dir>/scripts/langfuse_query.py errors --from <ISO> --to <ISO> \
