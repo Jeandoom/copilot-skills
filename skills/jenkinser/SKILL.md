@@ -94,7 +94,7 @@ python <skill-dir>/scripts/jenkinser.py log --job <job_name> [--build <number>] 
 
 ## 与其他 Skill 的协作
 
-- **bug-killer/bug-fix**：步骤 ⑤ 推送代码后，可调用 jenkinser 完成部署验证
+- **maycur-ai-code-manager**：阶段 ④ push 代码后，可调用 jenkinser 完成部署验证
 - **opser**：先用 opser 确认项目在目标环境的当前分支，再用 jenkinser 部署新分支
 - 建议串联："opser 确认分支 → 代码推送 → jenkinser 部署"
 

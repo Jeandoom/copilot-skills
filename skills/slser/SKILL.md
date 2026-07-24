@@ -74,5 +74,5 @@ python <skill-dir>/scripts/sls_query.py query --project <P> --logstore <L> --que
 
 ## 与其他 skill 协作
 
-- **bug-killer/bug-analyzer**：从错误堆栈提取关键字 → slser 收集信息 → alibabacloud-sls-query 查日志
+- **maycur-ai-log-analyzer**：从错误堆栈提取关键字 → slser 收集信息 → alibabacloud-sls-query 查日志
 - **langfuser**：日志拿到 traceId → langfuser 查 LLM 调用链
