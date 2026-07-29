@@ -9,7 +9,7 @@ from pathlib import Path
 def _load():
     spec = importlib.util.spec_from_file_location(
         "collect_clue",
-        Path("skills/maycur-ai-analyzer/bug-clue-analyzer/scripts/collect_clue.py"),
+        Path("skills/maycur-ai-bug-clue-analyzer/scripts/collect_clue.py"),
     )
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)

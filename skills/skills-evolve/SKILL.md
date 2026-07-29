@@ -70,7 +70,7 @@ description: 经验沉淀与 Skill 进化工具 — 从会话经验中提取知�
 - [ ] 根据经验内容的关键词匹配相关 skill：
   - 经验中提到具体 skill 名 → 直接匹配
   - 经验涉及某个工具/平台（SLS、Langfuse、GitLab、Ops）→ 匹配对应 skill
-  - 经验涉及排障/分析流程 → 匹配 maycur-ai-analyzer/*（log/code/root-cause）
+  - 经验涉及排障/分析流程 → 匹配 maycur-ai-{log,code,root-cause}-analyzer
   - 无法匹配 → 列出所有 skill 供用户选择
 - [ ] 向用户展示匹配结果，确认更新目标：
   ```

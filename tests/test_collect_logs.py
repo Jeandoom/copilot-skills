@@ -10,7 +10,7 @@ import pytest
 def _load():
     spec = importlib.util.spec_from_file_location(
         "collect_logs",
-        Path("skills/maycur-ai-analyzer/log-analyzer/scripts/collect_logs.py"),
+        Path("skills/maycur-ai-log-analyzer/scripts/collect_logs.py"),
     )
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
