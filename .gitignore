@@ -38,3 +38,13 @@ skills-context/repos/
 # Temporary debug files
 tmp_*.json
 bugs/
+
+# Other AI tool local state (not project code)
+.agents/
+.codex/
+.qoder/
+
+# Editor undo/backup files
+*.un~
+*.bak
+*.swp
