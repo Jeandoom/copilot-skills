@@ -24,7 +24,6 @@ SKILL_FIELDS = {
     "gitlaber": ["TOKEN"],
     "opser": ["USERNAME", "PASSWORD"],
     "yuquer": ["TOKEN", "BASE_URL", "DOWNLOAD_DIR"],
-    "apifoxer": ["PROJECT_ID", "ACCESS_TOKEN", "API_DOCS_URL"],
 }
 
 # skill id → 环境变量前缀映射（平台名，非 skill 名）。
@@ -35,7 +34,6 @@ SKILL_ENV_PREFIX = {
     "gitlaber": "JH",
     "opser": "OPS",
     "yuquer": "YUQUE",
-    "apifoxer": "APIFOX",
 }
 
 # 标记为 secret 的字段（setup 时掩码回显）；未列出的字段明文回显（如路径类配置）。
@@ -67,11 +65,6 @@ SKILL_LABELS = {
         "TOKEN": "团队 API Token",
         "BASE_URL": "团队 Base URL（如 https://xxx.yuque.com）",
         "DOWNLOAD_DIR": "文档下载默认路径（可选）",
-    },
-    "apifoxer": {
-        "PROJECT_ID": "Apifox 项目 ID",
-        "ACCESS_TOKEN": "Apifox API 访问令牌（aps-xxx）",
-        "API_DOCS_URL": "OpenAPI 文档地址（如 http://localhost:8080/v3/api-docs）",
     },
 }
 
@@ -205,8 +198,6 @@ def _run_test(skill: str, auto: bool = False) -> None:
         _test_opser(auto)
     elif skill == "yuquer":
         _test_yuquer(auto)
-    elif skill == "apifoxer":
-        _test_apifoxer(auto)
 
 
 def _test_langfuser(auto: bool = False) -> None:
@@ -364,44 +355,6 @@ def _test_yuquer(auto: bool = False) -> None:
             print(f"  ✅ 语雀连通性验证成功！当前用户: {name}")
         elif resp.status_code == 401:
             print("  ❌ 认证失败，请检查 Token。")
-        else:
-            print(f"  ⚠️  返回 HTTP {resp.status_code}")
-    except Exception as e:
-        print(f"  ⚠️  网络错误: {e}")
-
-
-def _test_apifoxer(auto: bool = False) -> None:
-    """测试 Apifox API 连通性（用 project 接口验证 token）。"""
-    try:
-        import requests
-    except ImportError:
-        if auto:
-            return
-        print("  ⚠️  requests 未安装，跳过连通性测试。")
-        return
-
-    try:
-        project_id = get_credential("APIFOX", "PROJECT_ID")
-        access_token = get_credential("APIFOX", "ACCESS_TOKEN")
-    except CredentialNotFound:
-        return
-
-    try:
-        resp = requests.get(
-            f"https://api.apifox.com/v1/projects/{project_id}",
-            headers={
-                "Authorization": f"Bearer {access_token}",
-                "X-Apifox-Api-Version": "2024-03-28",
-            },
-            timeout=15,
-        )
-        if resp.status_code == 200:
-            name = resp.json().get("name", "?")
-            print(f"  ✅ Apifox 连通性验证成功！项目: {name}")
-        elif resp.status_code == 401:
-            print("  ❌ 认证失败，请检查 Access Token。")
-        elif resp.status_code == 404:
-            print("  ❌ 项目不存在（404），请检查 Project ID。")
         else:
             print(f"  ⚠️  返回 HTTP {resp.status_code}")
     except Exception as e:
