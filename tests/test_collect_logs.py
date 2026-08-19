@@ -40,7 +40,7 @@ _CLUE_MD = """# Bug 线索：用户登录报错
 - 计算依据: 默认48h
 
 ## 日志查询建议
-- 路径: 查日志（sls + langfuser）
+- 路径: 查日志（sls + langfuse）
 """
 
 

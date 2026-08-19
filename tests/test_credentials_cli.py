@@ -32,7 +32,7 @@ def test_cmd_list_shows_masked_values(capsys):
         )
         with mock.patch("scripts.credentials.store.USER_ENV_PATH", fake_path):
             with mock.patch.dict(os.environ, {}, clear=True):
-                cmd_list(argparse.Namespace(skill="langfuser"))
+                cmd_list(argparse.Namespace(skill="langfuse"))
                 captured = capsys.readouterr()
                 assert "sk-a****" in captured.out
                 assert "sk-abcdef123456" not in captured.out
@@ -82,7 +82,7 @@ def test_cmd_delete_registered_skill_not_found(capsys):
         fake_path = Path(tmp) / "credentials.env"  # 空文件，确保字段不存在
         with mock.patch.object(store, "USER_ENV_PATH", fake_path):
             with mock.patch.dict(os.environ, {}, clear=True):
-                cmd_delete(argparse.Namespace(skill="langfuser", field="SECRET_KEY"))
+                cmd_delete(argparse.Namespace(skill="langfuse", field="SECRET_KEY"))
             captured = capsys.readouterr()
             assert "未找到" in captured.out
 
@@ -92,7 +92,7 @@ def test_cmd_show_present_field(capsys):
     with mock.patch.dict(os.environ, {
         "LANGFUSE_PUBLIC_KEY": "pk-abcdef1234567890",
     }, clear=True):
-        cmd_show(argparse.Namespace(skill="langfuser"))
+        cmd_show(argparse.Namespace(skill="langfuse"))
         captured = capsys.readouterr()
         assert "PUBLIC_KEY" in captured.out
         assert "pk-a****" in captured.out
@@ -101,8 +101,10 @@ def test_cmd_show_present_field(capsys):
 
 def test_cmd_show_missing_field(capsys):
     """测试 show 命令显示缺失的字段。"""
-    with mock.patch.dict(os.environ, {}, clear=True):
-        cmd_show(argparse.Namespace(skill="langfuser"))
+    import scripts.credentials.store as store
+    with mock.patch.object(store, "USER_ENV_PATH", Path("NUL")):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            cmd_show(argparse.Namespace(skill="langfuse"))
         captured = capsys.readouterr()
         assert "未配置" in captured.out
 

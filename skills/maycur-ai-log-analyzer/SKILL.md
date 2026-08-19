@@ -1,17 +1,17 @@
 ---
 name: maycur-ai-log-analyzer
-description: 日志分析（AI 平台）。消费 bug-clue 的 clue.md，按线索调度 slser + langfuser 查 SLS 日志和 Langfuse trace，产出 logs/*.json 物料（含查询条件 + 提取的 traceId）。由 bug-killer 编排器调度，也支持独立模式。触发词：日志分析、查 trace、查 SLS、log-analyzer。
+description: 日志分析（AI 平台）。消费 bug-clue 的 clue.md，按线索调度 slser + langfuse skill 查 SLS 日志和 Langfuse trace，产出 logs/*.json 物料（含查询条件 + 提取的 traceId）。由 bug-killer 编排器调度，也支持独立模式。触发词：日志分析、查 trace、查 SLS、log-analyzer。
 ---
 
 # maycur-ai-log-analyzer — 日志分析
 
-链路第二环：消费 `clue/clue.md` 的查询条件，调度 slser + langfuser 查日志/trace，产出 `logs/*.json` 供下游 code-analyzer / root-cause-analyzer 消费。
+链路第二环：消费 `clue/clue.md` 的查询条件，调度 slser + langfuse skill 查日志/trace，产出 `logs/*.json` 供下游 code-analyzer / root-cause-analyzer 消费。
 
 ## Claude vs 脚本分工
 
 | 角色 | 职责 |
 |------|------|
-| **Claude** | 读 clue.md 提取条件；调度 langfuser/slser 查询（结果存临时文件）；调 collect_logs.py 组装 |
+| **Claude** | 读 clue.md 提取条件；调度 langfuse skill/slser 查询（结果存临时文件）；调 collect_logs.py 组装 |
 | **collect_logs.py** | 读 clue.md + 查询结果文件 → 组装 `logs/*.json`（query_conditions + discovered_trace_ids + raw_data）。**不调 API** |
 
 ## 查询单一路径
@@ -19,8 +19,12 @@ description: 日志分析（AI 平台）。消费 bug-clue 的 clue.md，按线�
 ### 路径 A：clue.md 有 traceId
 
 ```
-① langfuser 按 traceId 查（直调 langfuse_query.py）:
-   python skills/langfuser/scripts/langfuse_query.py trace --id <traceId>
+① langfuse skill 按 traceId 查（官方 langfuse-cli，凭据经凭证 CLI 导出）:
+   eval "$(python -m scripts.credentials env langfuse)"
+   npx -y langfuse-cli --api-version 3.150.0 api traces get <traceId>
+   npx -y langfuse-cli --api-version 3.150.0 api observations list --trace-id <traceId> --limit 100
+   注:maycur 自托管 Langfuse 3.x 必须固定 --api-version 3.150.0（默认 4.10.0 快照
+   封锁 legacy traces 端点,v2 observations 仅 Cloud beta）;traces get 用位置参数。
    → 结果存 <tmp>/langfuse_raw.json
 
 ② slser 按 traceId 查 SLS:
@@ -42,7 +46,7 @@ description: 日志分析（AI 平台）。消费 bug-clue 的 clue.md，按线�
 ② collect_logs.py 从 SLS 结果提取 discovered_trace_ids（自动）
 
 ③ 若 discovered_trace_ids 非空:
-   → Claude 取第一个 traceId 调 langfuse_query.py trace --id <traceId>
+   → Claude 取第一个 traceId 按路径 A ① 的 langfuse-cli 命令查询
    → langfuse 物料有数据
    若为空:
    → langfuse 物料 row_count=0（无 LLM 调用链）
@@ -84,7 +88,7 @@ python <skill-dir>/scripts/collect_logs.py \
    - 不存在 → 独立模式（AskUserQuestion 收集 traceId/entCode/环境/时间窗/异常关键字）
 2. 从 clue.md（或用户输入）获取 query_conditions
 3. 判断路径：traceId 非空 → 路径 A；traceId 为空 → 路径 B
-4. 执行查询（调度 langfuser + slser，结果存临时文件）
+4. 执行查询（调度 langfuse + slser，结果存临时文件）
 5. 调 collect_logs.py 组装物料
 6. 物料生成完毕，流程结束
 
@@ -119,5 +123,5 @@ python <skill-dir>/scripts/collect_logs.py \
 ## 依赖
 
 - **slser**（`sls_query.py`）：SLS 日志查询（query 子命令）
-- **langfuser**（`langfuse_query.py`）：Langfuse trace 查询（trace 子命令）
+- **langfuse skill**（官方，用户级安装，不在本仓库）：Langfuse trace 查询（`npx langfuse-cli --api-version 3.150.0`，凭据经 `python -m scripts.credentials env langfuse` 导出）
 - **collect_logs.py**（自带脚本）：物料组装

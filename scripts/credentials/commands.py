@@ -19,7 +19,7 @@ from .errors import CredentialNotFound
 # 各 skill 的必填字段定义表
 # ============================================================
 SKILL_FIELDS = {
-    "langfuser": ["PUBLIC_KEY", "SECRET_KEY", "HOST", "ENVIRONMENT"],
+    "langfuse": ["PUBLIC_KEY", "SECRET_KEY", "HOST", "ENVIRONMENT"],
     "jenkinser": ["URL", "USERNAME", "API_TOKEN"],
     "gitlaber": ["TOKEN"],
     "opser": ["USERNAME", "PASSWORD"],
@@ -29,7 +29,7 @@ SKILL_FIELDS = {
 # skill id → 环境变量前缀映射（平台名，非 skill 名）。
 # 规则：env 前缀用用户更熟悉的服务平台名，而非 skill 目录名。
 SKILL_ENV_PREFIX = {
-    "langfuser": "LANGFUSE",
+    "langfuse": "LANGFUSE",
     "jenkinser": "JENKINS",
     "gitlaber": "JH",
     "opser": "OPS",
@@ -43,7 +43,7 @@ SKILL_SECRET_FIELDS = {
 }
 
 SKILL_LABELS = {
-    "langfuser": {
+    "langfuse": {
         "PUBLIC_KEY": "Public Key（pk-xxx）",
         "SECRET_KEY": "Secret Key（sk-xxx）",
         "HOST": "Host URL",
@@ -188,8 +188,8 @@ def cmd_show(args: argparse.Namespace) -> None:
 
 def _run_test(skill: str, auto: bool = False) -> None:
     """测试连通性。"""
-    if skill == "langfuser":
-        _test_langfuser(auto)
+    if skill == "langfuse":
+        _test_langfuse(auto)
     elif skill == "jenkinser":
         _test_jenkinser(auto)
     elif skill == "gitlaber":
@@ -200,7 +200,7 @@ def _run_test(skill: str, auto: bool = False) -> None:
         _test_yuquer(auto)
 
 
-def _test_langfuser(auto: bool = False) -> None:
+def _test_langfuse(auto: bool = False) -> None:
     """测试 Langfuse API 连通性。"""
     try:
         import langfuse
@@ -400,7 +400,7 @@ def main(argv: list[str] | None = None) -> int:
     p_list.set_defaults(func=cmd_list)
 
     p_setup = sub.add_parser("setup", help="配置 skill 凭证")
-    p_setup.add_argument("skill", help="skill 名称（langfuser/jenkinser）")
+    p_setup.add_argument("skill", help="skill 名称（langfuse/jenkinser）")
     p_setup.set_defaults(func=cmd_setup)
 
     p_delete = sub.add_parser("delete", help="删除凭证字段")

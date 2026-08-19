@@ -67,7 +67,7 @@ python <skill-dir>/scripts/collect_clue.py --input <payload.json>
 ## 边界
 
 - 不查日志（log-analyzer）、不调 opser（code-manager）、不做代码分析（code-analyzer）
-- 单一路径：查日志（sls + langfuser）
+- 单一路径：查日志（sls + langfuse）
 - 不独立使用
 
 ## 依赖

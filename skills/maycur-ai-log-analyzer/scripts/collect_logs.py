@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """log-analyzer 物料组装脚本 — 读 clue.md + 查询结果 → 组装 logs/*.json。
 
-不调任何外部 API（查询归 Claude + langfuser/slser skill）。只做：
+不调任何外部 API（查询归 Claude + langfuse/slser skill）。只做：
   ① 解析 clue.md → query_conditions
   ② 从 SLS raw_data 正则提取 traceId
   ③ 组装统一 schema 的物料 JSON

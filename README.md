@@ -9,7 +9,6 @@ copilot-skills/
 ├── skills/            # Skill 源(SKILL.md + scripts/),版本控制主体
 │   ├── bug-killer/    # Bug 全链路分析套件(含 bug-analyzer/bug-fix/context-manager)
 │   ├── jenkinser/     # Jenkins 自动部署
-│   ├── langfuser/     # Langfuse 可观测性查询
 │   ├── opser/         # Ops 平台部署信息查询
 │   └── skills-push/   # Skill 远程部署工具
 ├── scripts/install.py # 多 Agent 安装器
@@ -42,18 +41,19 @@ python scripts/install.py jenkinser --target claude --scope user --link   # 开�
 | Cursor | — | `<项目>/.cursor/rules/<name>.mdc` | 仅项目级,规则 + 脚本落进项目,可 git 分享 |
 | Qoder | — | `<项目>/.qoder/rules/<name>.md` | 仅项目级,Model Decision 触发 |
 
-需要凭据的 skill(jenkinser/langfuser/opser)安装后运行:
+需要凭据的 skill(jenkinser/opser)安装后运行:
 ```bash
 python <克隆目录>/skills/<name>/scripts/setup.py
 ```
+
+> Langfuse 查询已改用官方 langfuse skill(用户级安装,不在本仓库);凭据配置:`python -m scripts.credentials setup langfuse`,查询时 `eval "$(python -m scripts.credentials env langfuse)"` 导出后用 `npx langfuse-cli`。
 
 ## 当前 Skills
 
 | Skill | 说明 | 触发词 | 状态 |
 |---|---|---|---|
-| bug-killer | Bug 全链路分析(集成 langfuser/slser/opser) | 定位 bug、根因分析、排查问题 | 已就绪 |
+| bug-killer | Bug 全链路分析(集成 langfuse/slser/opser) | 定位 bug、根因分析、排查问题 | 已就绪 |
 | jenkinser | Jenkins 自动部署 | 部署、deploy、jenkins、构建、发布 | 已就绪 |
-| langfuser | Langfuse trace/session 查询分析 | 查 trace、追踪调用链、查 session | 已就绪 |
 | opser | Ops 平台部署信息查询 | ops、部署信息、哪个分支、环境 | 已就绪 |
 | skills-push | Skill 远程部署 | 推送 skill、部署 skill、push skill | 已就绪 |
 

@@ -49,10 +49,10 @@ def render_clue_md(data: dict, time_window: tuple[str, str]) -> str:
     kw_line = " / ".join(kws) if kws else "（无）"
 
     if trace_id:
-        log_note = "有 traceId，优先按 traceId 查 langfuser + slser"
+        log_note = "有 traceId，优先按 traceId 查 langfuse + slser"
         missing = "无"
     else:
-        log_note = "无 traceId，按主关键字查 sls + langfuser"
+        log_note = "无 traceId，按主关键字查 sls + langfuse"
         missing = "traceId 待 log-analyzer 从 trace 提取（可选）"
 
     return f"""# Bug 线索：{data.get('summary') or data.get('bug_id', '')}
@@ -78,7 +78,7 @@ def render_clue_md(data: dict, time_window: tuple[str, str]) -> str:
 - 计算依据: {'TB发生时间-1天' if src == 'tb' else '默认48h'}
 
 ## 日志查询建议
-- 路径: 查日志（sls + langfuser）
+- 路径: 查日志（sls + langfuse）
 - 主关键字: {kw_line}
 - 备注: {log_note}
 

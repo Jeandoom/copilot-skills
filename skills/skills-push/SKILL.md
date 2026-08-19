@@ -86,7 +86,7 @@ skills-context/
 - 分支: main
 - 目标路径: .claude/skills/
 - 最后部署: 2026-06-09
-- 已部署 Skills: langfuser, opser, slser
+- 已部署 Skills: opser, slser
 ```
 
 ---
@@ -169,7 +169,7 @@ find <source-dir> -type f \
    ```
    附四平台目标目录说明(`~/.claude/skills`、`~/.codex/skills`、`<项目>/.cursor/rules`、`<项目>/.qoder/rules`)与 Codex 重启/fallback 注记。
 3. **Skill 清单表**:`| name | 说明 | 触发词 | 状态 |`,逐个 skill 一行(按目标库实际 skills 填,不是源仓库清单)。
-4. **凭据配置**:需要 setup.py 的 skill(如 jenkinser/langfuser/opser)列出 `python skills/<name>/scripts/setup.py`。
+4. **凭据配置**:需要 setup.py 的 skill(如 jenkinser/opser)列出 `python skills/<name>/scripts/setup.py`。
 
 **CUSTOM NOTES 保留规则**:若旧 README 含 `<!-- CUSTOM NOTES -->` 与 `<!-- END CUSTOM NOTES -->` 之间的内容,原样回填到新 README 末尾;无此标记则不保留。其余内容整份覆盖。
 
