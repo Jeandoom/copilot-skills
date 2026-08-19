@@ -1,11 +1,11 @@
 ---
 name: bug-killer
-description: Bug 全链路分析套件（薄编排器）— 按序调度 maycur-ai-analyzer 4 skill（bug-clue → log → code → root-cause）产出分析报告；用户显式触发"修复"时再调度 maycur-ai-coder 2 skill（code-manager → code-dever → code-manager commit）。触发词：bug、报错、异常、traceId、排查、根因分析、修复 bug。
+description: Bug 全链路分析套件（薄编排器）— 入口先做模式判断：当前目录项目的本地 bug → 调度 bug-killer-native（直接分析输出，无物料）；否则按序调度 maycur-ai-analyzer 4 skill（bug-clue → log → code → root-cause）产出分析报告，用户显式触发"修复"时再调度 maycur-ai-coder 2 skill（code-manager → code-dever → code-manager commit）。触发词：bug、报错、异常、traceId、排查、根因分析、修复 bug。
 ---
 
 # bug-killer — Bug 全链路分析编排器（薄）
 
-链路总调度：建 bug 目录 → 按序调度 4 analyzer → 失败时暂停问用户 → 汇总分析报告。**用户显式触发"修复"** → 追加调度 code-manager + code-dever → 修复报告。
+链路总调度：入口模式判断 → 本地项目 bug 走 **bug-killer-native**（直接分析输出）；否则建 bug 目录 → 按序调度 4 analyzer → 失败时暂停问用户 → 汇总分析报告。**用户显式触发"修复"** → 追加调度 code-manager + code-dever → 修复报告。
 
 ## Claude vs 脚本分工
 
@@ -19,6 +19,10 @@ description: Bug 全链路分析套件（薄编排器）— 按序调度 maycur-
 
 ```
 用户: "bug-killer 查 TB xxx" / "查这个 bug" / "排查 xxx"
+    │
+    ⓪ 模式判断（见下节）：
+       本地项目 bug → 调度 bug-killer-native（直接分析输出，零物料）→ 结束
+       否则 → 继续 ①
     │
     ① 解析输入 + 生成 bug_id
     │
@@ -45,6 +49,18 @@ description: Bug 全链路分析套件（薄编排器）— 按序调度 maycur-
 ```
 
 **修复阶段默认不执行**——分析报告交付后等用户显式说"修复"/"fix"/"改代码"才进。
+
+## 模式判断（⓪）
+
+判断"用户要分析和解决的是当前目录所在项目的 bug"：
+
+| 条件 | 判定 |
+|------|------|
+| 用户明说"本地 / 当前项目 / 这个项目" + cwd 是 git 仓库 | native |
+| 报错堆栈 / 模块名 / 接口路径与 cwd 项目匹配（包名、服务名、git remote 对应） | native |
+| bug 属于其他服务 / 平台（TB 单、跨服务 traceId、cwd 项目无关） | 物料管线 |
+
+拿不准 → AskUserQuestion 二选一（本地项目分析 / 全链路物料分析）。
 
 ## bug_id 命名 + 目录骨架
 
@@ -169,6 +185,7 @@ bug-killer 编排器**不替 skill 做决策**——只在 skill 需要用户输
 ## 依赖
 
 **分析阶段（P0）**：
+- **bug-killer-native**：模式 ⓪（本地项目 bug，直接分析输出，零物料）
 - **maycur-ai-bug-clue-analyzer**：阶段 1（信息收集 + 线索提取）
 - **maycur-ai-log-analyzer**：阶段 2（日志/trace 查询）
 - **maycur-ai-code-analyzer**：阶段 3（代码定位 + 数据流）
