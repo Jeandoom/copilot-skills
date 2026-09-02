@@ -18,7 +18,7 @@ description: 语雀文档查询、同步与下载工具 — 搜索/列出/读取
 
 - Python 3.8+ 已安装（用于写操作和复杂读操作）
 - curl 可用（用于简单读操作）
-- 已通过共享凭证管理配置语雀 Token（`python -m scripts.credentials setup yuquer`）
+- 已通过共享凭证管理配置语雀 Token（`python ~/.claude/scripts/credentials_cli.py setup yuquer`）
 
 ## 配置
 
@@ -33,7 +33,7 @@ description: 语雀文档查询、同步与下载工具 — 搜索/列出/读取
 配置命令：
 
 ```bash
-python -m scripts.credentials setup yuquer
+python ~/.claude/scripts/credentials_cli.py setup yuquer
 ```
 
 获取方式：
@@ -60,13 +60,13 @@ python -m scripts.credentials setup yuquer
 所有 API 调用前先加载共享凭证库中的语雀凭证到 shell 变量：
 
 ```bash
-eval "$(python -m scripts.credentials env yuquer)"
+eval "$(python ~/.claude/scripts/credentials_cli.py env yuquer)"
 # 加载后即可用 $YUQUE_TOKEN $YUQUE_BASE_URL $YUQUE_DOWNLOAD_DIR
 ```
 
 如果加载失败（提示「未配置任何凭证」），提示用户：
 
-> ⚠️ 请先配置语雀凭证。运行：`python -m scripts.credentials setup yuquer`
+> ⚠️ 请先配置语雀凭证。运行：`python ~/.claude/scripts/credentials_cli.py setup yuquer`
 
 ### 读操作通用模式
 
@@ -78,7 +78,7 @@ curl -s -H "X-Auth-Token: $YUQUE_TOKEN" "$YUQUE_BASE_URL/api/v2/..."
 
 ### 写操作通用模式
 
-使用 Python urllib（避免 Windows curl 编码问题）。凭证从环境变量读取（已由 `eval $(python -m scripts.credentials env yuquer)` 加载）：
+使用 Python urllib（避免 Windows curl 编码问题）。凭证从环境变量读取（已由 `eval $(python ~/.claude/scripts/credentials_cli.py env yuquer)` 加载）：
 
 ```python
 import json, os, urllib.request
@@ -110,7 +110,7 @@ with urllib.request.urlopen(req) as resp:
 | HTTP 状态码 | 处理方式 |
 |------------|---------|
 | 400 | 检查路径参数、查询参数、枚举值 |
-| 401 | Token 无效/过期 → 提示检查 `YUQUE_TOKEN`（`python -m scripts.credentials setup yuquer`） |
+| 401 | Token 无效/过期 → 提示检查 `YUQUE_TOKEN`（`python ~/.claude/scripts/credentials_cli.py setup yuquer`） |
 | 403 | 无权限 → 提示资源不在 Token 权限范围 |
 | 404 | 资源不存在 → 检查 repo_id/doc_id/slug |
 | 422 | 参数校验失败 → 检查必填字段（title、body 等） |
@@ -130,13 +130,13 @@ with urllib.request.urlopen(req) as resp:
 1. 用共享凭证 CLI 测试（推荐）：
 
 ```bash
-python -m scripts.credentials test yuquer
+python ~/.claude/scripts/credentials_cli.py test yuquer
 ```
 
 2. 或手动加载凭证并调用用户信息接口验证：
 
 ```bash
-eval "$(python -m scripts.credentials env yuquer)"
+eval "$(python ~/.claude/scripts/credentials_cli.py env yuquer)"
 curl -s -H "X-Auth-Token: $YUQUE_TOKEN" "$YUQUE_BASE_URL/api/v2/user" | python -c "
 import sys, json
 data = json.load(sys.stdin)
@@ -383,7 +383,7 @@ with urllib.request.urlopen(req) as resp:
 1. 用户明确指定的路径 → 使用指定路径
 2. `$YUQUE_DOWNLOAD_DIR`（共享凭证库配置）→ 使用配置路径
 3. 都没有 → 提示用户：
-   > 📂 请指定下载路径，或运行 `python -m scripts.credentials setup yuquer` 配置 `YUQUE_DOWNLOAD_DIR`。
+   > 📂 请指定下载路径，或运行 `python ~/.claude/scripts/credentials_cli.py setup yuquer` 配置 `YUQUE_DOWNLOAD_DIR`。
 
 #### 单文档下载
 

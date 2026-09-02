@@ -2,16 +2,20 @@
 
 用法:
     python skills/opser/scripts/setup.py
-    等价于 python -m scripts.credentials setup opser
+    等价于 python ~/.claude/scripts/credentials_cli.py setup opser
 """
 
 import sys
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
-SCRIPTS_DIR = REPO_ROOT / "scripts"
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
+# 共享凭证库：仓库内按祖先目录定位，部署环境回退 ~/.claude/scripts
+_scripts = next(
+    (p / "scripts" for p in Path(__file__).resolve().parents
+     if (p / "scripts" / "credentials" / "__init__.py").exists()),
+    Path.home() / ".claude" / "scripts",
+)
+if str(_scripts) not in sys.path:
+    sys.path.insert(0, str(_scripts))
 
 from credentials.commands import cmd_setup, cmd_show
 import argparse

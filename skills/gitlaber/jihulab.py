@@ -20,11 +20,14 @@ SCRIPT_DIR = Path(__file__).parent
 ENV_CONFIG_FILE = SCRIPT_DIR / "env-config.json"
 TIMEOUT = 30
 
-# 接入共享凭证管理：scripts/credentials
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-SCRIPTS_DIR = REPO_ROOT / "scripts"
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
+# 接入共享凭证管理：scripts/credentials（仓库内按祖先目录定位，部署环境回退 ~/.claude/scripts）
+_scripts = next(
+    (p / "scripts" for p in Path(__file__).resolve().parents
+     if (p / "scripts" / "credentials" / "__init__.py").exists()),
+    Path.home() / ".claude" / "scripts",
+)
+if str(_scripts) not in sys.path:
+    sys.path.insert(0, str(_scripts))
 from credentials import get_credential, save_credential, CredentialNotFound
 
 

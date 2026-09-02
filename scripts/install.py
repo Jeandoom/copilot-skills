@@ -116,6 +116,26 @@ def _cleanup_legacy_qoder_rules(skill: dict, project: Path) -> None:
         stale.unlink()
 
 
+def install_shared_credentials(dry_run: bool = False) -> None:
+    """部署共享凭证库(scripts/credentials + CLI 启动器)到 ~/.claude/scripts。
+
+    skill 脚本的凭证 bootstrap 在仓库布局外统一回退到该位置;幂等,每次安装都刷新。
+    """
+    src_dir = REPO_ROOT / "scripts" / "credentials"
+    if not src_dir.is_dir():
+        return
+    dest_root = Path.home() / ".claude" / "scripts"
+    if dry_run:
+        print(f"[dry-run] 共享凭证库 → {dest_root}")
+        return
+    dest_root.mkdir(parents=True, exist_ok=True)
+    if (dest_root / "credentials").is_dir():
+        shutil.rmtree(dest_root / "credentials")
+    shutil.copytree(src_dir, dest_root / "credentials", ignore=_ignore_on_copy)
+    shutil.copy2(REPO_ROOT / "scripts" / "credentials_cli.py", dest_root / "credentials_cli.py")
+    print(f"✅ 共享凭证库 → {dest_root}")
+
+
 def install_user_level(skill: dict, platform: str, repo_root: Path, link: bool = False) -> Path:
     """用户级(claude/codex):复制(或软链)整个 skill 目录到 ~/.<agent>/skills/<rel>。"""
     skills_dir = repo_root / "skills"
@@ -225,6 +245,8 @@ def main(argv: list[str] | None = None) -> int:
         if not selected:
             print(f"❌ 未找到 skill: {args.skill}")
             return 1
+
+    install_shared_credentials(dry_run=args.dry_run)
 
     for skill in selected:
         for plat in targets:

@@ -37,7 +37,7 @@ description: 本地项目异常分析（code agent 模式）。分析和解决�
      （grep 问题模块调用链上的 langfuse SDK：LangfuseClient / observe /
        langfuse.init / @langfuse 等引用）
    - 是 + 有 traceId → langfuse-cli 查：
-     eval "$(python -m scripts.credentials env langfuse)"
+     eval "$(python ~/.claude/scripts/credentials_cli.py env langfuse)"
      npx -y langfuse-cli --api-version 3.150.0 api traces get <traceId>
      npx -y langfuse-cli --api-version 3.150.0 api observations list --trace-id <traceId> --limit 100
      （必须 --api-version 3.150.0：maycur 自托管 Langfuse 3.x，默认 4.10.0
@@ -83,6 +83,6 @@ description: 本地项目异常分析（code agent 模式）。分析和解决�
 
 ## 依赖
 
-- **langfuse-cli**（按需，仅 agent + langfuse 观测场景）：`npx -y langfuse-cli --api-version 3.150.0`，凭据经 `python -m scripts.credentials env langfuse` 导出
+- **langfuse-cli**（按需，仅 agent + langfuse 观测场景）：`npx -y langfuse-cli --api-version 3.150.0`，凭据经 `python ~/.claude/scripts/credentials_cli.py env langfuse` 导出
 - **codegraph MCP**（可选，当前目录有 .codegraph/ 时优先用）
 - 无 Python 脚本，纯 Claude 分析

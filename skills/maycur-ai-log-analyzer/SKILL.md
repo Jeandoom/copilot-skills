@@ -20,7 +20,7 @@ description: 日志分析（AI 平台）。消费 bug-clue 的 clue.md，按线�
 
 ```
 ① langfuse skill 按 traceId 查（官方 langfuse-cli，凭据经凭证 CLI 导出）:
-   eval "$(python -m scripts.credentials env langfuse)"
+   eval "$(python ~/.claude/scripts/credentials_cli.py env langfuse)"
    npx -y langfuse-cli --api-version 3.150.0 api traces get <traceId>
    npx -y langfuse-cli --api-version 3.150.0 api observations list --trace-id <traceId> --limit 100
    注:maycur 自托管 Langfuse 3.x 必须固定 --api-version 3.150.0（默认 4.10.0 快照
@@ -123,5 +123,5 @@ python <skill-dir>/scripts/collect_logs.py \
 ## 依赖
 
 - **slser**（`sls_query.py`）：SLS 日志查询（query 子命令）
-- **langfuse skill**（官方，用户级安装，不在本仓库）：Langfuse trace 查询（`npx langfuse-cli --api-version 3.150.0`，凭据经 `python -m scripts.credentials env langfuse` 导出）
+- **langfuse skill**（官方，用户级安装，不在本仓库）：Langfuse trace 查询（`npx langfuse-cli --api-version 3.150.0`，凭据经 `python ~/.claude/scripts/credentials_cli.py env langfuse` 导出）
 - **collect_logs.py**（自带脚本）：物料组装

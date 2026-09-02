@@ -143,14 +143,16 @@ find <source-dir> -type f \
 
 全部 skill 复制完成后：
 
-### ④.a 多平台引导(检测 + 补 install.py)
+### ④.a 多平台引导(检测 + 补 install.py 与共享凭证库)
 
 检查目标仓库 `<repo>/scripts/install.py` 是否存在:
 
 - **不存在** → 从源仓库 `copilot-skills/scripts/install.py` 复制到 `<repo>/scripts/install.py`(使该库支持 Claude/Codex/Cursor/Qoder 一键安装,可被分享后快速使用)。
-- **已存在** → 跳过(幂等,不覆盖用户本地改动)。
+- **已存在但为旧版**(不含 `install_shared_credentials` 函数) → 提示用户覆盖更新(旧版不会部署共享凭证库,装出的 credential 类 skill 会报找不到凭证模块)。
 
-> 这是写**仓库根目录**文件(`<repo>/scripts/`),不在 skills 目标路径下。用 Bash 直接 `cp`。
+同时确保目标仓库 `<repo>/scripts/credentials/`(整目录)与 `<repo>/scripts/credentials_cli.py` 存在 —— install.py 部署共享凭证库时依赖这两个文件,缺失则从源仓库同路径复制。
+
+> 这些是写**仓库根目录**文件(`<repo>/scripts/`),不在 skills 目标路径下。用 Bash 直接 `cp`。
 
 ### ④.b 重生成目标库 README(整份覆盖,保留 CUSTOM NOTES)
 

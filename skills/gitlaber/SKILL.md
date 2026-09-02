@@ -26,7 +26,7 @@ description: Jihulab (GitLab) 代码查询、变更查询与代码拉取工具 -
 当用户说"设置 jihulab token/令牌"时，使用共享凭证管理（推荐）：
 
 ```bash
-python -m scripts.credentials setup gitlaber
+python ~/.claude/scripts/credentials_cli.py setup gitlaber
 # 或仍可用旧子命令（已转发到共享凭证库）
 python <skill-dir>/jihulab.py token set <glpat-xxx>
 ```
@@ -161,7 +161,7 @@ curl -s --header "PRIVATE-TOKEN: $TOKEN" \
 ## 注意事项
 
 - 所有命令在项目根目录下执行
-- 首次使用前必须先配置令牌：`python -m scripts.credentials setup gitlaber`（或 `python <skill-dir>/jihulab.py token set <your-token>`）
+- 首次使用前必须先配置令牌：`python ~/.claude/scripts/credentials_cli.py setup gitlaber`（或 `python <skill-dir>/jihulab.py token set <your-token>`）
 - 如果返回 404 错误，提示用户检查项目路径格式（`group/project`）和文件路径
 - 如果返回 401 错误，提示用户令牌可能已过期，需要重新设置
 - **先确认目标项目**：排查问题时先确定代码在哪个项目，避免在错误仓库搜索（如审核代码在 aix-py 不在 ai-dispatcher）
