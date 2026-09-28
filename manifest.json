@@ -1,0 +1,16 @@
+{
+  "source": "donger-skills",
+  "packs": [
+    {
+      "slug": "copilot-skills-2",
+      "name": "copilot-skills-2",
+      "enabled": true,
+      "skills": [
+        {
+          "name": "finance-manager",
+          "enabled": true
+        }
+      ]
+    }
+  ]
+}

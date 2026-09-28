@@ -1,0 +1,17 @@
+{
+  "slug": "copilot-skills-2",
+  "name": "copilot-skills-2",
+  "description": "个人财务管家 — 分析用户上传的收支/账单文件（CSV/Excel，兼容支付宝、微信账单导出），先全量画像定消费水平，再识别日常开销、大额开支、溢价消费、可削减开支，生成含月度数据、月度评估与总体建议的 markdown 报告。触发词：收支分析、账单分析、消费分析、财务管家、分析账单、记账数据分析。",
+  "version": "0.1.0",
+  "enabled": true,
+  "updatedAt": "2026-09-28T09:16:39.914Z",
+  "skills": [
+    {
+      "name": "finance-manager",
+      "description": "个人财务管家 — 分析用户上传的收支/账单文件（CSV/Excel，兼容支付宝、微信账单导出），先全量画像定消费水平，再识别日常开销、大额开支、溢价消费、可削减开支，生成含月度数据、月度评估与总体建议的 markdown 报告。触发词：收支分析、账单分析、消费分析、财务管家、分析账单、记账数据分析。",
+      "enabled": true,
+      "allowedTools": null,
+      "relativePath": "skills/finance-manager/SKILL.md"
+    }
+  ]
+}
