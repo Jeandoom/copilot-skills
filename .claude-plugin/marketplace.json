@@ -1,0 +1,18 @@
+{
+  "name": "donger-skills",
+  "owner": {
+    "name": "donger"
+  },
+  "plugins": [
+    {
+      "name": "copilot-skills-2",
+      "source": "./packs/copilot-skills-2",
+      "description": "个人财务管家 — 分析用户上传的收支/账单文件（CSV/Excel，兼容支付宝、微信账单导出），先全量画像定消费水平，再识别日常开销、大额开支、溢价消费、可削减开支，生成含月度数据、月度评估与总体建议的 markdown 报告。触发词：收支分析、账单分析、消费分析、财务管家、分析账单、记账数据分析。"
+    },
+    {
+      "name": "ops-check-stock-analysis",
+      "source": "./packs/ops-check-stock-analysis",
+      "description": "检测 stock-analysis 项目在 homedb 主机上的部署与服务状态，诊断并恢复故障（后端 502、服务未启动、端口不通等）。凡用户提到「检查部署」「部署情况」「线上服务」「服务挂了」「502」「后端不通」「homedb 状态」，或要求巡检 stock-analysis 服务健康，即使用户没点名技能名也应使用本技能。"
+    }
+  ]
+}
