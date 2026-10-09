@@ -8,7 +8,7 @@
       "skills": [
         {
           "name": "finance-manager",
-          "enabled": true
+          "enabled": false
         }
       ]
     }
