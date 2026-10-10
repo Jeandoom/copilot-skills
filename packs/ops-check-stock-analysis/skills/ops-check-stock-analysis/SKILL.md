@@ -35,10 +35,10 @@ homedb 上是**原生部署，没有 Docker**。仓库里的 `docker-compose.yml
 从本机直接探测，30 秒内即可判断大方向：
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://homedb.jeandom.com/web/          # 前端，期望 200
-curl -s --max-time 5 http://homedb.jeandom.com/api/health                                      # 后端（经 nginx），期望 {"status":"ok"}
-curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://homedb.jeandom.com:8200/docs     # 后端直连，期望 200
-curl -s --max-time 5 http://homedb.jeandom.com:8123/ping                                       # ClickHouse，期望 Ok.
+curl -s --noproxy '*' -o /dev/null -w "%{http_code}\n" --max-time 5 http://homedb.jeandom.com/web/          # 前端，期望 200
+curl -s --noproxy '*' --max-time 5 http://homedb.jeandom.com/api/health                                      # 后端（经 nginx），期望 {"status":"ok"}
+curl -s --noproxy '*' -o /dev/null -w "%{http_code}\n" --max-time 5 http://homedb.jeandom.com:8200/docs     # 后端直连，期望 200
+curl -s --noproxy '*' --max-time 5 http://homedb.jeandom.com:8123/ping                                       # ClickHouse，期望 Ok.
 ```
 
 结果解读：
@@ -50,6 +50,11 @@ curl -s --max-time 5 http://homedb.jeandom.com:8123/ping                        
 - `/web/` 404/无响应而其他正常 → nginx 配置或 dist 目录问题。
 
 注意探测路径的坑：`/api/docs` 是 404（后端 docs 挂在 `/docs` 不带 `/api` 前缀），别把 404 误判为故障。
+
+注意本机代理的坑：本机 shell 可能设了代理变量（2026-10-09 发现 `ALL_PROXY=http://127.0.0.1:7897`），
+代理转发不了内网地址时会对**所有**探针回 502，极易误判成服务全挂。所以探针一律带 `--noproxy '*'`；
+若拿到 502，先看响应头——带 `Proxy-Connection` 且无 `Server` 头的是代理回的，不是 homedb 上的 nginx，
+此时用 `--noproxy '*'` 复测后再下结论，主机本身可用 `ping 192.168.1.103` 佐证。
 
 ### 第 2 步：SSH 上去查后端
 

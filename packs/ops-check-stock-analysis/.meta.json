@@ -4,7 +4,7 @@
   "description": "检测 stock-analysis 项目在 homedb 主机上的部署与服务状态，诊断并恢复故障（后端 502、服务未启动、端口不通等）。凡用户提到「检查部署」「部署情况」「线上服务」「服务挂了」「502」「后端不通」「homedb 状态」，或要求巡检 stock-analysis 服务健康，即使用户没点名技能名也应使用本技能。",
   "version": "0.1.0",
   "enabled": true,
-  "updatedAt": "2026-10-09T07:39:37.484Z",
+  "updatedAt": "2026-10-10T09:04:16.024Z",
   "skills": [
     {
       "name": "ops-check-stock-analysis",
