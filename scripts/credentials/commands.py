@@ -1,4 +1,4 @@
-"""凭证管理 CLI — python -m scripts.credentials <subcommand>。"""
+"""凭证管理 CLI — python ~/.claude/scripts/credentials_cli.py <subcommand>（仓库根目录亦可用 python -m scripts.credentials）。"""
 
 import argparse
 import shlex
@@ -103,7 +103,7 @@ def cmd_list(args: argparse.Namespace) -> None:
     else:
         if not creds:
             print("\n⚠️  尚未配置任何凭证（.env 文件为空）。")
-            print(f"  运行 python -m scripts.credentials setup <skill> 开始配置。")
+            print(f"  运行 python ~/.claude/scripts/credentials_cli.py setup <skill> 开始配置。")
             return
         print("\n📋 已配置的全部凭证：")
         by_skill: dict[str, list[tuple[str, str]]] = {}
@@ -364,7 +364,7 @@ def _test_yuquer(auto: bool = False) -> None:
 def cmd_env(args: argparse.Namespace) -> None:
     """导出指定 skill 的凭证为 shell export 语句（供 eval 使用）。
 
-    用法: eval "$(python -m scripts.credentials env yuquer)"
+    用法: eval "$(python ~/.claude/scripts/credentials_cli.py env yuquer)"
     加载后 $YUQUE_TOKEN 等环境变量即可在 curl/python 中使用。
     """
     skill = args.skill.lower()
@@ -382,7 +382,7 @@ def cmd_env(args: argparse.Namespace) -> None:
         print(f"export {prefix}_{field}={shlex.quote(value)}")
         any_exported = True
     if not any_exported:
-        print(f"# {skill} 未配置任何凭证，请先运行: python -m scripts.credentials setup {skill}", file=sys.stderr)
+        print(f"# {skill} 未配置任何凭证，请先运行: python ~/.claude/scripts/credentials_cli.py setup {skill}", file=sys.stderr)
         sys.exit(1)
 
 

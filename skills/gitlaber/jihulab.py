@@ -73,7 +73,7 @@ def resolve_branch(branch_or_env):
 def require_token():
     token = load_token()
     if not token:
-        print('ERROR: Token not configured. Run: python -m scripts.credentials setup gitlaber', file=sys.stderr)
+        print('ERROR: Token not configured. Run: python ~/.claude/scripts/credentials_cli.py setup gitlaber', file=sys.stderr)
         sys.exit(1)
     return token
 

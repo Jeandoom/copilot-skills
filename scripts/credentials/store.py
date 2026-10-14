@@ -76,7 +76,7 @@ def get_credential(name: str, field: str) -> str:
     if not value:
         raise CredentialNotFound(
             f"{key} 未配置。请运行:\n"
-            f"  python -m scripts.credentials setup {name.lower()}"
+            f"  python ~/.claude/scripts/credentials_cli.py setup {name.lower()}"
         )
     return value
 
