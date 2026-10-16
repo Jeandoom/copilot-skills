@@ -15,10 +15,10 @@ description: ai-audit（maycur-ai-audit）审核 agent 执行问题专项分析 
 | 唯一取数路径 | `GET /api/public/v2/observations?traceId=<id>&fields=core,basic,io,usage,metadata&fromStartTime=...&toStartTime=...&limit=1000`（`fields=io` 必须带，否则无 input/output；cursor 分页 `meta.nextPage`） |
 | 凭据 | `~/.langfuse/credentials.json` 的 `projects/ai-audit`（pk 前缀 `pk-lf-37114698`）。⚠️ `credentials_cli.py env langfuse` 默认导出的是 **aix-py**（pk-lf-9b265621），别用错项目 |
 | model 字段 | v2 observations **不返回 model**（modelId 恒 null）；确认模型名看 metadata 的 `ls_model_name`，或 v2 metrics 的 `providedModelName` 维度 |
-| SLS | **无 ai-audit 日志**（maycur-ai 各 logstore 均无），不要浪费时间查 SLS |
+| SLS | **ai-audit TS 链无日志**（maycur-ai 各 logstore 均无），不要为 TS 链查 SLS。但 **aix-py 链的 PROD 日志在 `maycur-ai/ai-prod`**（`aix-python/app.log` + `ai-dispatcher`，按单据号直查可得 entCode/customRuleCodes/节点事件/`br.traceId`，2026-10-16 验证）——共享云单据先查它判断走的哪条链 |
 | 代码仓库 | 本地克隆 `E:\gitRepositories\maycur-ai\maycur-ai-audit`（TypeScript pnpm monorepo）；搜索用 `git grep <词> origin/main`，不要用 GNU grep --include |
 | 部署分支 | opser **无** maycur-ai-audit 记录；UAT 走 `release/YYYYMMDD` 分支 → deploy-uat → release tag。代码分析基于 origin/main，在报告中标注版本口径 |
-| prompt 版本定位 | observation metadata / promptName 可判断链路版本；字段选择 prompt 当前 `audit/rule-field-evidence`（`local-2026-09-13-term-guided-field-ref-v3`，dense-reference 候选表语法） |
+| prompt 版本定位 | observation metadata / promptName 可判断链路版本；字段选择 prompt 当前 `audit/rule-field-evidence`（`local-2026-09-20-parent-label-field-ref-v4`，dense-reference 候选表语法，分组路径带（字段名称：…）父字段中文尾注） |
 
 ## 执行流程
 
