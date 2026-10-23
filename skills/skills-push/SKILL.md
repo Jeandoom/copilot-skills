@@ -51,6 +51,9 @@ description: 将指定 skills 推送到目标 git 仓库的分支上。自动管
 2. 全局 `~/.claude/skills/<name>/` — fallback
 3. 都没找到 → 提示用户："skill `<name>` 未找到，请确认名称是否正确"
 
+⚠️ **本项目 `.agents/skills/<name>/` 不是源**——那是本地部署副本（junction 或旧拷贝），
+绝不作为 push 来源；若它与 `skills/` 不一致，以 `skills/` 为准并提醒用户清理/重建副本。
+
 ---
 
 ### 步骤 ②：创建/恢复上下文
@@ -88,6 +91,11 @@ skills-context/
 - 最后部署: 2026-06-09
 - 已部署 Skills: opser, slser
 ```
+
+> **context.md 定位（2026-10-23 起）**：只作**仓库登记**（URL/分支/目标路径），方便断点续查。
+> "最后部署/已部署清单"是**提示性缓存，不是事实源**——部署事实一律以目标仓库
+> `git log` 为准（曾发生 context.md 记录与 git 内容脱节：现场修正直接改在目标库，
+> 反向同步后 context.md 仍显旧态）。
 
 ---
 
@@ -214,10 +222,14 @@ git push origin <branch>
 
 1. 读取 context.md 恢复已管理的仓库信息
 2. 对已有仓库执行 `git pull` 而非重新 clone
-3. 仅复制有变更的 skill 文件（通过 diff 判断）
-4. 如无实际文件变更，跳过 commit 和 push，提示"无变更，跳过推送"
-5. 每次推送后都执行 ④.b 重生成 README（反映最新 skills）
-6. `install.py` 已就位则不重复复制（幂等跳过）
+3. **变更检测以 git 为准**（2026-10-23 起）：复制完成后跑 `git -C repos/<repo> status --short`
+   看**实际落盘变更**，不要在复制前用文件 diff 预判——CRLF/LF 行尾差异会让文件级 diff
+   整文件爆红（假 diff），git 配置 `core.autocrlf` 下反而判断准确
+4. **复制时归一行尾**：对复制的文本文件（SKILL.md/*.py/*.md）执行 `dos2unix`（或 Python 读写
+   统一 `\n`），避免行尾噪音污染 git diff、触发假更新
+5. 如 `git status --short` 为空 → 跳过 commit 和 push，提示"无变更，跳过推送"
+6. 每次推送后都执行 ④.b 重生成 README（反映最新 skills）
+7. `install.py` 已就位则不重复复制（幂等跳过）
 
 ## 多仓库支持
 
