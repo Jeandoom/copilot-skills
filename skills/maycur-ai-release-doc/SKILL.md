@@ -31,17 +31,20 @@ description: AI组迭代发布文档编写助手（语雀「项目文档→迭�
 
 ### 1a. Teambition 迭代任务（辅助线索）
 
-用 `scripts/tb_call.py`（位于本 skill 目录下；JSON-RPC 直调 teambition MCP，userToken 在 `E:\bug-fix\mcp.json`，长期有效）：
+用 `scripts/tb_call.py`（位于本 skill 目录下；JSON-RPC 直调 teambition MCP。userToken 取
+`TB_MCP_USER_TOKEN`（credentials.env），启动前
+`eval "$(python ~/.claude/scripts/credentials_cli.py env tb)"`，脚本自动拼接 URL）：
 
 ```bash
 cd <工作目录>   # tb_call.py 在本 skill 的 scripts/ 下
-python scripts/tb_call.py call SearchSprintsV3 '{"projectId":"6749870f9233fb1cfce5e142","pageSize":30}'   # 找迭代名→sprintId
-python scripts/tb_call.py call SearchTasksByTQLV2 '{"tql":"projectId = \"6749870f9233fb1cfce5e142\" AND sprintId = \"<sprintId>\"","pageSize":100}'   # 只回任务ID数组
+TB_PROJECT=$(见 references/environment.md「AI小组」项目 ID)
+python scripts/tb_call.py call SearchSprintsV3 '{"projectId":"'"$TB_PROJECT"'","pageSize":30}'   # 找迭代名→sprintId
+python scripts/tb_call.py call SearchTasksByTQLV2 '{"tql":"projectId = \"'"$TB_PROJECT"'\" AND sprintId = \"<sprintId>\"","pageSize":100}'   # 只回任务ID数组
 python scripts/tb_call.py call QueryTaskV3 '{"taskId":"<id>"}'        # 逐个取详情
 ```
 
 - QueryTaskV3 返回 `result[0]`：`uniqueId`（拼成 AI-xxx）、`content`（标题）、`note`（需求背景/内容，判断归属的关键）、`tfsId`（状态）。
-- 状态映射：`SearchTaskflowStatusesV3` 参数 `{"projectId":"6749870f9233fb1cfce5e142","tfIds":"6749870f8d71dd42e4a46740"}`；关注 待处理/开发中/测试中/待发布/已完成。
+- 状态映射：`SearchTaskflowStatusesV3` 参数用 `references/environment.md` 的项目 ID 与状态 flow ID；关注 待处理/开发中/测试中/待发布/已完成。
 - **TB 状态经常滞后**（已开发完还挂"待处理"），只作参考，不作取舍依据。
 
 ### 1b. 语雀历史模板
@@ -53,7 +56,7 @@ GET /api/v2/repos/otv8ou/project_doc/toc                      # 目录，定位�
 GET /api/v2/repos/otv8ou/project_doc/docs/<doc_slug>          # 上一期文档（body 即模板）
 ```
 
-注意 Windows Git Bash 下 Python 不识别 `/tmp`，临时文件用 `C:/Users/admin/` 下的路径。
+注意 Windows Git Bash 下 Python 不识别 `/tmp`，临时文件用 `%TEMP%`（即 `C:/Users/<user>/AppData/Local/Temp`）下的路径。
 
 ### 1c. 仓库 release 分支核对（**发布内容的最终依据**）
 
@@ -68,7 +71,7 @@ GET /api/v2/repos/otv8ou/project_doc/docs/<doc_slug>          # 上一期文档�
 | — | maycur-mcp-server | 同上 |
 | — | chat-frontend（前端，jihulab 同组） | **main/master 分支陈旧不可用**，diff 基准用上一期 release 分支（`compare?from=release-YYYYMM-上期&to=release-YYYYMM-本期`） |
 
-本地产物：仓库在 `D:\code\maycur-ai-platform\`，jihulab 走 PAT（`JH_TOKEN`），远端 URL 不带 token；克隆/比对命令见记忆 `maycur-llm-repos-cloned`。无本地克隆时用 GitLab API `compare` 接口替代。
+本地产物：仓库克隆根与各仓库对照表见 `references/environment.md`；jihulab 走 PAT（`JH_TOKEN`），远端 URL 不带 token。无本地克隆时用 GitLab API `compare` 接口替代。
 
 **三个必查的坑**：
 
@@ -179,7 +182,6 @@ release-YYYYMM-期
 
 ## 速查
 
-- TB：项目「AI小组」`6749870f9233fb1cfce5e142`（AI-xxx）；「AI审核平台」`6a1ebfbfcfcd439e91b145e4`（CIZR-xxx，独立审核项目，排除）。
-- 语雀：book_id `58795162`；「迭代」doc url `vqivqsf3rp53g2nw`；「2026」uuid 常见为 `1X6MlXyczjqFUF6Z`（以 GET toc 实时为准）。
-- 历史期文档 slug：8-1 `iqme12le6cule5x4`、7-2 `rxe6pw1nfy8mhzfq`、7-1 `kis7n09pzqllgsg1`。
-- 首个实证案例：2026-10-14 发布 9-1（doc_id 288202840，slug `ie6z8ct9g404398i`）。
+- TB / 语雀 / 本机路径 / 仓库对照表：全部见 `references/environment.md`（唯一维护点，换期换机改那里）。
+- TB 禁令：用户 token 不打印、不写进产出物。
+- 历史文档 slug 等易变项以语雀实时 API 为准，environment.md 里的值只作上期参考。
