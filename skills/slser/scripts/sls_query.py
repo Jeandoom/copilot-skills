@@ -4,7 +4,8 @@
 子命令:
   projects                                  列可访问项目
   logstores --project P                     列项目下 logstore
-  errors   --project P --logstore L [--range R]   错误聚合分析（总量/按机器/按时段/归类）
+  errors   --project P --logstore L [--range R] [--level]  错误聚合分析
+            （默认全文关键字摸底；--level 用 logLevel:ERROR+className 前缀巡检口径，噪音小）
   query    --project P --logstore L --query "..." [--range R]  通用查询
 
 --range 支持: today（今天0点起）、48h（最近N小时）、9-11（本地小时区间）。
@@ -22,6 +23,10 @@ from collections import Counter
 UA_PREFIX = "AlibabaCloud-Agent-Skills/alibabacloud-sls-query"
 # 全文搜索异常关键字（content 无索引，用不带字段名的全文检索）
 ERR_KW = '("Exception" or "Error" or "Failed" or "Fail:" or "Traceback")'
+# 巡检口径（2026-08-27 沉淀）：全库关键字扫描噪音极大（Exception/Error 48h 约 710 万条），
+# 巡检主口径应为 logLevel: ERROR（健康基线≈0）；服务切分用 className 前缀
+# （java: com.maycur.*，aix-py python: app.*）。tag 列 __tag__:__path__ 未建索引，不可搜索/聚合。
+LEVEL_KW = "logLevel: ERROR"
 
 
 def _ua() -> str:
@@ -76,7 +81,32 @@ def cmd_logstores(a):
 
 def cmd_errors(a):
     frm, to = parse_range(a.range)
-    print(f"=== {a.project}/{a.logstore} 异常分析 range={a.range} ===\n")
+    mode = "logLevel:ERROR" if a.level else "全文关键字"
+    print(f"=== {a.project}/{a.logstore} 异常分析 range={a.range} mode={mode} ===\n")
+    if a.level:
+        err = run(a.project, a.logstore, f"{LEVEL_KW} | SELECT count(*) as e", frm, to, 1)
+        print(f"logLevel:ERROR 共 {err[0]['e'] if err else 0} 条（健康基线≈0）\n")
+
+        print("--- 按 className 顶级包前缀 Top 10（服务切分）---")
+        for r in run(a.project, a.logstore,
+                     f"{LEVEL_KW} | SELECT regexp_extract(className, '[^\\\\.]+') as pkg, count(*) as c "
+                     "GROUP BY pkg ORDER BY c DESC LIMIT 10",
+                     frm, to, 1):
+            print(f"  {r['pkg']:<24} {r['c']}")
+
+        print("\n--- 按小时 ---")
+        for r in run(a.project, a.logstore,
+                     f"{LEVEL_KW} | SELECT date_trunc('hour', from_unixtime(__time__)) as h, count(*) as c "
+                     "GROUP BY h ORDER BY h", frm, to, 1):
+            print(f"  {r['h']:<24} {r['c']}")
+
+        print("\n--- 典型错误样本 ---")
+        for r in run(a.project, a.logstore, LEVEL_KW, frm, to, 8):
+            c = (r.get("content") or r.get("message") or "").strip()
+            print(f"  [{r.get('className', '?')}] {c[:160]}")
+        print("\n（切分到具体服务：把 pkg 换成完整前缀，如 className: com.maycur.* 或 className: app.* 再细分）")
+        return
+
     total = run(a.project, a.logstore, "* | SELECT count(*) as total", frm, to, 1)
     err = run(a.project, a.logstore, f"{ERR_KW} | SELECT count(*) as e", frm, to, 1)
     print(f"总量 {total[0]['total'] if total else 0}  含异常关键字 {err[0]['e'] if err else 0}\n")
@@ -130,6 +160,9 @@ def main(argv: list[str] | None = None) -> int:
     pe.add_argument("--project", required=True)
     pe.add_argument("--logstore", required=True)
     pe.add_argument("--range", default="today")
+    pe.add_argument("--level", action="store_true",
+                    help="巡检口径：logLevel: ERROR + className 前缀切分（噪音小；"
+                         "默认全文关键字模式噪音大，仅用于全量摸底）")
     pe.set_defaults(func=cmd_errors)
 
     pq = sub.add_parser("query")

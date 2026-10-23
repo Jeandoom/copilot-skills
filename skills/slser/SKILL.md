@@ -47,6 +47,10 @@ python <skill-dir>/scripts/sls_query.py query --project <P> --logstore <L> --que
 
 `--range`：`today`（今天0点起）/ `48h`（最近N小时）/ `9-11`（本地小时区间）。
 
+**访问范围与巡检口径**：当前凭据仅 `maycur-ai` 项目可查询（其余 401），巡检用
+`errors --level`（logLevel:ERROR + className 前缀，噪音约为全文模式 1/200）——
+详见 `references/sls-access-scope.md`，盲猜其它项目只会浪费 401 调用。
+
 **何时委托 alibabacloud-sls-query skill**：sls_query.py 的 errors 覆盖不了的场景（复杂 SQL 设计、SPL 管道、索引调优、结果深度解读）。委托时把已收集的项目/logstore/时间范围传给它。
 
 
@@ -74,5 +78,4 @@ python <skill-dir>/scripts/sls_query.py query --project <P> --logstore <L> --que
 
 ## 与其他 skill 协作
 
-- **maycur-ai-log-analyzer**：从错误堆栈提取关键字 → slser 收集信息 → alibabacloud-sls-query 查日志
-- **langfuse skill**（官方，用户级安装）：日志拿到 traceId → langfuse-cli 查 LLM 调用链
+- **maycur-ai-log-analyzer**：从错误堆栈提取关键字 → slser 收集信息 → alibabacloud-sls-query 查日志；拿到 traceId 后的 LLM 调用链走其 `scripts/langfuse_api.py`（langfuse-cli 已废弃，口径见其 references/langfuse-access.md）
