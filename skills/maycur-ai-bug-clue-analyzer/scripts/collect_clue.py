@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 """bug-clue-analyzer 收集脚本：必填校验 + 时间窗 + 产出 clue.md / {tb_id}.md。"""
+import argparse
+import json
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
 
 
 def validate_fields(fields: dict) -> tuple[bool, list[str]]:
@@ -16,9 +21,6 @@ def validate_fields(fields: dict) -> tuple[bool, list[str]]:
     if not has_bill and not has_anomaly:
         missing.append("单据号或异常信息")
     return (len(missing) == 0), missing
-
-
-from datetime import datetime, timedelta
 
 
 def compute_time_window(source: str, occurred_at, now=None) -> tuple[str, str]:
@@ -130,12 +132,6 @@ def render_tb_md(tb_raw: dict, tb_id: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-import argparse
-import json
-import sys
-from pathlib import Path
-
-
 def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -150,7 +146,17 @@ def main(argv: list[str] | None = None) -> int:
         raw = sys.stdin.read()
     else:
         raw = Path(args.input).read_text(encoding="utf-8")
-    payload = json.loads(raw)
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError as e:
+        print(f"❌ payload 不是合法 JSON（{e}）：检查 --input 文件是否被截断/编码异常", file=sys.stderr)
+        return 1
+    if not isinstance(payload, dict):
+        print("❌ payload 顶层必须是对象（{\"fields\": {...}, ...}）", file=sys.stderr)
+        return 1
+    if not payload.get("output_dir"):
+        print("❌ payload 缺少 output_dir", file=sys.stderr)
+        return 1
 
     fields = payload.get("fields", {})
     ok, missing = validate_fields(fields)

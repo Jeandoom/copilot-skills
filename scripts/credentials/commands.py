@@ -24,6 +24,8 @@ SKILL_FIELDS = {
     "gitlaber": ["TOKEN"],
     "opser": ["USERNAME", "PASSWORD"],
     "yuquer": ["TOKEN", "BASE_URL", "DOWNLOAD_DIR"],
+    "sls": ["ACCESS_KEY_ID", "ACCESS_KEY_SECRET", "ENDPOINT", "PROJECT"],
+    "tb": ["MCP_USER_TOKEN"],
 }
 
 # skill id → 环境变量前缀映射（平台名，非 skill 名）。
@@ -34,6 +36,8 @@ SKILL_ENV_PREFIX = {
     "gitlaber": "JH",
     "opser": "OPS",
     "yuquer": "YUQUE",
+    "sls": "SLS",
+    "tb": "TB",
 }
 
 # 标记为 secret 的字段（setup 时掩码回显）；未列出的字段明文回显（如路径类配置）。
@@ -65,6 +69,15 @@ SKILL_LABELS = {
         "TOKEN": "团队 API Token",
         "BASE_URL": "团队 Base URL（如 https://xxx.yuque.com）",
         "DOWNLOAD_DIR": "文档下载默认路径（可选）",
+    },
+    "sls": {
+        "ACCESS_KEY_ID": "阿里云 AccessKey ID（LTAI...）",
+        "ACCESS_KEY_SECRET": "阿里云 AccessKey Secret",
+        "ENDPOINT": "Endpoint（如 cn-hangzhou.log.aliyuncs.com）",
+        "PROJECT": "默认 SLS Project（可选）",
+    },
+    "tb": {
+        "MCP_USER_TOKEN": "Teambition MCP userToken（u-xxx，open.teambition.com/user-mcp 获取）",
     },
 }
 
