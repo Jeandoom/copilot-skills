@@ -26,8 +26,12 @@ AGENT_SKILLS_DIR = {
 
 
 def detect_agent() -> str | None:
-    """先看自己装在哪（路径含 /.claude/ 等），再看哪些 ~/.<agent>/ 存在。"""
-    own = str(Path(__file__).resolve()).replace("\\", "/")
+    """先看自己装在哪（路径含 /.claude/ 等），再看哪些 ~/.<agent>/ 存在。
+
+    不用 resolve()：生效目录多为 junction（如 ~/.claude/skills/slser → ~/.agents/skills/slser），
+    resolve 会穿透到真身，把 .claude 入口误判成 .agents（codex）。
+    """
+    own = str(Path(__file__)).replace("\\", "/")
     for agent, sub in AGENT_SKILLS_DIR.items():
         if "/" + sub.split("/")[0] + "/" in own:
             return agent
