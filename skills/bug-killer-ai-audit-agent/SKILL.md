@@ -11,8 +11,7 @@ description: ai-audit（maycur-ai-audit）审核 agent 执行问题专项分析 
 
 | 事项 | 事实 |
 |------|------|
-| Langfuse 实例 | `https://langfuse-uat.maycur.com`，**v4.33 events_only**：v1 `/api/public/traces`、`/api/public/observations`、`/v2/traces`、langfuse-cli 全部 api-version 均 404 |
-| 唯一取数路径 | `GET /api/public/v2/observations?traceId=<id>&fields=core,basic,io,usage,metadata&fromStartTime=...&toStartTime=...&limit=1000`（`fields=io` 必须带，否则无 input/output；cursor 分页 `meta.nextPage`） |
+| Langfuse 取数口径 | **权威见 `maycur-ai-log-analyzer/references/langfuse-access.md`**（同库部署）。速查：实例 `https://langfuse-uat.maycur.com`（v4.33 events_only，v1/langfuse-cli 全 404）；唯一取数路径 `GET /api/public/v2/observations?traceId=...&fields=core,basic,io,usage,metadata`（`fields=io` 必带）；分页 `meta.cursor` 续页（**page 参数无效**，10-16 实测） |
 | 凭据 | `~/.langfuse/credentials.json` 的 `projects/ai-audit`（pk 前缀 `pk-lf-37114698`）。⚠️ `credentials_cli.py env langfuse` 默认导出的是 **aix-py**（pk-lf-9b265621），别用错项目 |
 | model 字段 | v2 observations **不返回 model**（modelId 恒 null）；确认模型名看 metadata 的 `ls_model_name`，或 v2 metrics 的 `providedModelName` 维度 |
 | SLS | **ai-audit TS 链无日志**（maycur-ai 各 logstore 均无），不要为 TS 链查 SLS。但 **aix-py 链的 PROD 日志在 `maycur-ai/ai-prod`**（`aix-python/app.log` + `ai-dispatcher`，按单据号直查可得 entCode/customRuleCodes/节点事件/`br.traceId`，2026-10-16 验证）——共享云单据先查它判断走的哪条链 |
@@ -28,7 +27,8 @@ description: ai-audit（maycur-ai-audit）审核 agent 执行问题专项分析 
   ① 拉 trace：
      python <skill-dir>/scripts/fetch_trace.py --trace-id <id> \
        --out <工作目录>/ai-audit-analysis-<traceId前8>/logs/langfuse-trace.json
-     （脚本内置 ai-audit 凭据 + v2 API + 分页 + io 解析 + 节点树打印）
+     （脚本内置 ai-audit 凭据 + v2 API + cursor 分页 + io 解析 + 节点树打印；
+       超 1000 条 observation 自动续页，完整性断言防静默丢页）
   ② 节点树概览：对照"标准节点链"确认链路完整性与实际形态（缺哪个环节本身就是线索）
   ③ 分层检查（见"分层检查清单"，从数据层往执行层走）
   ④ 已知误判模式匹配（见"误判模式库"）

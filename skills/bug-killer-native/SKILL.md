@@ -12,7 +12,7 @@ description: 本地项目异常分析（code agent 模式）。分析和解决�
 | 维度 | bug-killer（物料管线） | bug-killer-native（本 skill） |
 |------|----------------------|------------------------------|
 | 代码来源 | opser + gitlaber 拉到 repos/ | 当前目录本地代码 |
-| 日志/trace | slser 查 SLS + langfuse | 本地日志文件 / 用户输入；按需 langfuse-cli |
+| 日志/trace | slser 查 SLS + langfuse | 本地日志文件 / 用户输入；按需 langfuse 直连脚本 |
 | 物料 | bugs/bug-{id}/ 目录树 | 不创建任何文件/目录 |
 | 输出 | reports/*.md | 对话直接输出 |
 | 修复 | code-manager + code-dever | 可选直接 Edit（用户确认） |
@@ -36,12 +36,13 @@ description: 本地项目异常分析（code agent 模式）。分析和解决�
    - 先排查问题相关代码是否涉及 agent 且使用 langfuse 观测配置
      （grep 问题模块调用链上的 langfuse SDK：LangfuseClient / observe /
        langfuse.init / @langfuse 等引用）
-   - 是 + 有 traceId → langfuse-cli 查：
-     eval "$(python ~/.claude/scripts/credentials_cli.py env langfuse)"
-     npx -y langfuse-cli --api-version 3.150.0 api traces get <traceId>
-     npx -y langfuse-cli --api-version 3.150.0 api observations list --trace-id <traceId> --limit 100
-     （必须 --api-version 3.150.0：maycur 自托管 Langfuse 3.x，默认 4.10.0
-       快照封锁 legacy 端点；traces get 用位置参数）
+   - 是 + 有 traceId → 用 maycur-ai-log-analyzer 的直连脚本（⚠️ langfuse-cli 全部
+     api-version 已 404——实例升 v4.33 events_only，2026-10 基线）：
+     python <skills-dir>/maycur-ai-log-analyzer/scripts/langfuse_api.py observations \
+       --trace-id <traceId> --project aix-py --days 7
+     凭据 ~/.langfuse/credentials.json（按项目分 pk/sk，credentials_cli env langfuse
+     只有 aix-py 一组）；口径速查与降级顺序见
+     maycur-ai-log-analyzer/references/langfuse-access.md
    - 否 → 只看日志信息即可，不调 langfuse
 
 ③ 定位根因
@@ -83,6 +84,6 @@ description: 本地项目异常分析（code agent 模式）。分析和解决�
 
 ## 依赖
 
-- **langfuse-cli**（按需，仅 agent + langfuse 观测场景）：`npx -y langfuse-cli --api-version 3.150.0`，凭据经 `python ~/.claude/scripts/credentials_cli.py env langfuse` 导出
+- **langfuse 直连**（按需，仅 agent + langfuse 观测场景）：`maycur-ai-log-analyzer/scripts/langfuse_api.py`（v2 REST + cursor 分页，langfuse-cli 已废弃），凭据 `~/.langfuse/credentials.json`；口径见 `maycur-ai-log-analyzer/references/langfuse-access.md`
 - **codegraph MCP**（可选，当前目录有 .codegraph/ 时优先用）
 - 无 Python 脚本，纯 Claude 分析

@@ -3,7 +3,9 @@
 
 v1 端点（/api/public/traces、/api/public/observations、langfuse-cli 任意 api-version）均已 404，
 唯一可用路径：GET /api/public/v2/observations?traceId=...&fields=core,basic,io,usage,metadata
-（必须带 fields=io 才返回 input/output；cursor 分页 meta.nextPage）。
+（必须带 fields=io 才返回 input/output）。
+分页（2026-10-16 实测，口径权威见 maycur-ai-log-analyzer/references/langfuse-access.md）：
+meta.cursor 传回 cursor 参数续页；page 参数无效——用 page 只会反复拿第一页。
 
 输出 JSON：{traceId, host, project, time_window, observation_count, observations:[...]}。
 input/output 为原始字符串时尽力 json.loads，成功则替换为对象（顶层 io_policy 说明口径）。
@@ -13,6 +15,7 @@ import argparse
 import base64
 import json
 import os
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -34,30 +37,54 @@ def load_credentials(project: str) -> dict:
     return entry
 
 
-def fetch_all(host: str, auth: str, trace_id: str, from_ts: str, to_ts: str) -> list:
-    items, page = [], 1
+def fetch_all(host: str, auth: str, trace_id: str, from_ts: str, to_ts: str,
+              limit: int = 1000) -> tuple[list, dict]:
+    """cursor 续页拉全量，返回 (observations, 分页统计)。
+
+    停止条件：本页不足 limit（末页）/ 无 cursor / 首条与上页重复（cursor 未生效）。
+    """
+    items: list = []
+    cursor, pages, prev_first_id = None, 0, None
     while True:
-        params = urllib.parse.urlencode({
+        params = {
             "traceId": trace_id,
             "fields": FIELDS,
             "fromStartTime": from_ts,
             "toStartTime": to_ts,
-            "limit": "1000",
-            "page": str(page),
-        })
-        url = f"{host}/api/public/v2/observations?{params}"
+            "limit": str(limit),
+        }
+        if cursor:
+            params["cursor"] = cursor
+        url = f"{host}/api/public/v2/observations?{urllib.parse.urlencode(params)}"
         req = urllib.request.Request(url, headers={"Authorization": "Basic " + auth})
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            data = json.load(resp)
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                data = json.load(resp)
+        except urllib.error.HTTPError as e:
+            body = ""
+            try:
+                body = e.read().decode("utf-8", "replace")[:300]
+            except Exception:
+                pass
+            raise SystemExit(f"[fetch_trace] HTTP {e.code} {body or e.reason}"
+                             f"（检查凭据/时间窗/fields，口径见 langfuse-access.md）") from None
+        except urllib.error.URLError as e:
+            raise SystemExit(f"[fetch_trace] 网络错误: {e.reason}") from None
         if isinstance(data, dict) and data.get("message"):
             raise SystemExit(f"[fetch_trace] API 返回错误：{data['message']}")
         batch = data.get("data", [])
+        if pages > 0 and batch and batch[0].get("id") == prev_first_id:
+            raise SystemExit("[fetch_trace] cursor 未生效（翻页重复返回首页）——"
+                             "分页口径可能已变化，核对 langfuse-access.md")
         items.extend(batch)
-        nxt = (data.get("meta") or {}).get("nextPage")
-        if not nxt or not batch:
+        pages += 1
+        prev_first_id = batch[0].get("id") if batch else None
+        cursor = (data.get("meta") or {}).get("cursor")
+        if not batch or len(batch) < limit or not cursor:
             break
-        page = int(nxt)
-    return items
+        if pages >= 200:
+            raise SystemExit(f"[fetch_trace] 已取 {pages} 页 {len(items)} 条仍未结束，中止防死循环")
+    return items, {"pages": pages, "cursor_used": cursor is not None or pages > 1}
 
 
 def try_parse_io(observations: list) -> None:
@@ -89,6 +116,8 @@ def main() -> None:
     parser.add_argument("--project", default="ai-audit")
     parser.add_argument("--days", type=int, default=7,
                         help="时间窗：today-days ~ today+1（UTC），默认 7 天")
+    parser.add_argument("--limit", type=int, default=1000,
+                        help="单页条数（默认 1000；调小可强制验证多页翻页）")
     args = parser.parse_args()
 
     cred = load_credentials(args.project)
@@ -97,7 +126,8 @@ def main() -> None:
     from_ts = (now - timedelta(days=args.days)).strftime("%Y-%m-%dT00:00:00.000Z")
     to_ts = (now + timedelta(days=1)).strftime("%Y-%m-%dT23:59:59.999Z")
 
-    observations = fetch_all(cred["host"], auth, args.trace_id, from_ts, to_ts)
+    observations, page_info = fetch_all(cred["host"], auth, args.trace_id, from_ts, to_ts,
+                                        limit=args.limit)
     if not observations:
         raise SystemExit(f"[fetch_trace] 0 个 observation：确认 traceId 与时间窗（--days），"
                          f"及项目是否为 {args.project}（当前 pk 前缀 {cred['public_key'][:16]}）")
@@ -109,6 +139,7 @@ def main() -> None:
         "project": args.project,
         "time_window": {"fromStartTime": from_ts, "toStartTime": to_ts},
         "io_policy": "input/output 已尽力 json.loads，解析失败处保留原始字符串",
+        "pagination": {"mode": "cursor(meta.cursor)", "page_size": args.limit, **page_info},
         "observation_count": len(observations),
         "observations": observations,
     }
@@ -116,7 +147,8 @@ def main() -> None:
         os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
         with open(args.out, "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)
-        print(f"saved -> {args.out} ({len(observations)} observations)")
+        print(f"saved -> {args.out} ({len(observations)} observations, "
+              f"{page_info['pages']} pages @ limit={args.limit})")
 
     print(f"trace {args.trace_id} @ {cred['host']} ({args.project})")
     print_tree(observations)

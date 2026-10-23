@@ -28,20 +28,23 @@ description: 日志分析（AI 平台）。消费 bug-clue 的 clue.md，按线�
 
 ### 路径 A：clue.md 有 traceId（或需 LLM 调用链）
 
-```
-① Langfuse v2 API 直连（⚠️ maycur 自托管实例已升 v4.33 events_only：
-   langfuse-cli 所有 api-version、v1 /api/public/traces、/v2/traces 全部 404，勿再尝试）:
-   GET /api/public/v2/observations?traceId=<id>&fields=core,basic,io,usage,metadata&limit=1000
-   凭据: ~/.langfuse/credentials.json（Basic auth pk:sk。aix-py=PROD 自定义校验链、
-   ai-audit=TS 审核专家链，实例均为 langfuse-uat.maycur.com——名字带 uat 但共享云 PROD 也写这里）
-   → 结果存 <tmp>/langfuse_raw.json
+> **Langfuse 取数口径单一事实源：`references/langfuse-access.md`**（实例与项目矩阵、
+> 端点可用性、fields/分页/字段读数、traceId 三体系、兜底扫描与降级路径）。下文只保留操作主线，
+> 有冲突以该文件为准。
 
-   无 traceId 且 SLS 无日志时的 Langfuse 兜底扫描（按单据号/租户号）:
-   - name 过滤: aix-py 链 name=fetch_reimburse（input 含 formDataCode）；
-     ai-audit 链 name=audit-task-agent（input 含单据大聚合）
-   - v2 分页（2026-10-16 实测）: meta.cursor 传回 cursor 参数续页；page 参数无效；
-     结果按 startTime 降序 → limit 截断丢的是窗口**较早**部分，大窗口必须游标翻页
-   - 单据号与租户号双匹配；仍 0 命中时做无 name 过滤的 all-node 扫描兜底
+```
+① Langfuse v2 API（⚠️ 实例已升 v4.33 events_only：langfuse-cli 任意 api-version、
+   v1 /api/public/traces、/v2/traces 全部 404，勿再尝试；CLI 被封 ≠ REST v2 被封）:
+
+   python <skill-dir>/scripts/langfuse_api.py observations \
+     --trace-id <id> --project aix-py --days 7 --out <tmp>/langfuse_raw.json
+   （脚本内置凭据读取 + cursor 分页 + 完整性断言；项目矩阵见 references 第 1 节，
+     ai-audit 链传 --project ai-audit；也可 Claude 直调 REST，口径照 references 第 3 节）
+
+   无 traceId 且 SLS 无日志时的兜底扫描（按单据号/租户号）:
+   python <skill-dir>/scripts/langfuse_api.py scan \
+     --name fetch_reimburse --contains <单据号> --ent <entCode> --days 7 --out <tmp>/lf_scan.json
+   （ai-audit 链 name 用 audit-task-agent；仍 0 命中按 references 第 5 节降级顺序走）
 
 ② slser 按 traceId 查 SLS:
    python skills/slser/scripts/sls_query.py query --project <P> --logstore <L> \
@@ -119,7 +122,8 @@ description: 日志分析（AI 平台）。消费 bug-clue 的 clue.md，按线�
 
 **dispatcher 重试语义**（读时间线必备）：失败重试间隔分钟级，**5 连败后静默放弃不补跑**——同窗口多轮 run 是重试不是多张单；「后续轮成功」不能证明问题单自愈（单据号不落日志，归属无法确认）；工单隔天仍卡单 ≈ 重试已耗尽。
 
-**v2 observations 读数**（与 ai-audit 技能共通）：`fields=core,basic,io` 必带；model/metadata 恒空（确认模型名查 aix-py 配置中心）；失败 run 可能只摄入部分 GENERATION（错误终止中断上报）；GENERATION output 是 `{"role":"assistant","content":"<模型原文>"}`，content 内裸控制字符即 json 解析类报错的直接证据（`char N` 为 0 基偏移，对照 content[N-5:N+5] 定位）。
+**v2 observations 读数**：`fields` 规范、分页、model 字段缺失、失败 run 部分摄入、
+GENERATION output 结构、媒体占位符等读数口径统一见 `references/langfuse-access.md` 第 3 节（与 ai-audit 技能共通）。
 
 ## SLS project/logstore 发现
 
@@ -195,5 +199,5 @@ python <skill-dir>/scripts/collect_logs.py \
 ## 依赖
 
 - **slser**（`sls_query.py`）：SLS 日志查询（query 子命令）
-- **Langfuse**（v2 API 直连）：凭据 `~/.langfuse/credentials.json`；实例 langfuse-uat.maycur.com 已升 v4.33，langfuse-cli 不可用（详见路径 A ①）
+- **Langfuse**（`langfuse_api.py` + v2 REST）：凭据 `~/.langfuse/credentials.json`；实例 langfuse-uat.maycur.com 已升 v4.33，langfuse-cli 不可用——全部口径见 `references/langfuse-access.md`
 - **collect_logs.py**（自带脚本）：物料组装
