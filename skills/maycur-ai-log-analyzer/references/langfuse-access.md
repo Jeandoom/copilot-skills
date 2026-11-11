@@ -104,11 +104,12 @@ Authorization: Basic base64(pk:sk)
 
 | 脚本 | 用途 |
 |------|------|
-| `../scripts/langfuse_api.py`（log-analyzer） | `observations`（按 traceId 全量拉取，cursor 续页+完整性断言）/ `scan`（按单据号兜底扫描） |
-| `bug-killer-ai-audit-agent/scripts/fetch_trace.py` | ai-audit 专项客户端（默认项目 ai-audit，节点树打印） |
+| `../scripts/langfuse_api.py`（log-analyzer） | `observations`（按 traceId 全量拉取，cursor 续页+完整性断言）/ `scan`（按单据号兜底扫描）/ `pair`（运行耗时配对，默认项目 aix-py） |
+| `bug-killer-ai-audit-agent/scripts/fetch_trace.py` | ai-audit 专项客户端（默认项目 ai-audit，节点树打印）；直调 = observations 模式（兼容旧用法），另有 `pair` 子命令（与 langfuse_api.py 同构） |
 
 两脚本同构实现第 3 节口径；**修改分页/字段逻辑时必须同时改两处**，并跑一遍对拍：
-同一 traceId 用 `--limit 1000` 与 `--limit 5` 各拉一次，总条数与逐条内容必须一致。
+① 同一 traceId 用 `--limit 1000` 与 `--limit 5` 各拉一次，总条数与逐条内容必须一致；
+② pair 同参数（contains/窗口/project）各跑一次，扫描条数与逐轮（traceId/start/end/耗时/level/nodes）必须一致。
 
 ## 7. 口径变更记录
 
@@ -120,3 +121,5 @@ Authorization: Basic base64(pk:sk)
 - 2026-11-10（同日晚些）：旧实例 v2 observations 恒截断 10 行无 cursor（traceId 级同样，见第 1 节），
   深度取数转新实例；`langfuse_api.py` 新增 `pair` 子命令（运行耗时配对）、`sls_query.py query`
   支持 `--from/--to` 绝对时间窗。
+- 2026-11-11：`fetch_trace.py` 补齐 `pair` 同构子命令（直调旧用法不变），分页循环与
+  `langfuse_api.py` 统一为 `_get`/`_iter_pages` 同构实现；第 6 节对拍口径扩为两条（分页 + pair 逐轮）。

@@ -23,12 +23,18 @@ description: ai-audit（maycur-ai-audit）审核 agent 执行问题专项分析 
 
 ```
 用户: "bug-killer-ai-audit-agent 查 trace <id>（现象：...）"
-  ⓪ 输入：traceId 必需；现象描述可选（缺省 = 全链路体检）
+  ⓪ 输入：traceId 必需；现象描述可选（缺省 = 全链路体检）。
+     无 traceId 时用 pair 子命令按内部标识兜底定位（先过检索键键空间验证，
+     对外业务编号不得直查——见 log-analyzer「检索键纪律」节）
   ① 拉 trace：
      python <skill-dir>/scripts/fetch_trace.py --trace-id <id> \
        --out <工作目录>/ai-audit-analysis-<traceId前8>/logs/langfuse-trace.json
      （脚本内置 ai-audit 凭据 + v2 API + cursor 分页 + io 解析 + 节点树打印；
        超 1000 条 observation 自动续页，完整性断言防静默丢页）
+     无 traceId 兜底：fetch_trace.py pair --contains <内部标识> [--name <根单元名>] \
+       [--days N | --from ISO --to ISO] --out <工作目录>/logs/pair-runs.json
+     （输出每轮运行 start/end/耗时/level，与调用方超时阈值比大小定性；
+       口径见 langfuse-access.md 第 3 节「运行耗时配对」）
   ② 节点树概览：对照"标准节点链"确认链路完整性与实际形态（缺哪个环节本身就是线索）
   ③ 分层检查（见"分层检查清单"，从数据层往执行层走）
   ④ 已知误判模式匹配（见"误判模式库"）
