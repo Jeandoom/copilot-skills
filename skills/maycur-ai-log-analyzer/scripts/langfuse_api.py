@@ -11,6 +11,10 @@ traceId 三体系 / 降级路径）。本脚本与其同构实现 fetch_trace.py
   scan        [--name NAME] [--contains SUB...] [--ent CODE] [--project P]
               [--days N | --from ISO --to ISO] [--limit N] [--max-hits N] [--out F]
                                           无 traceId 时的兜底扫描（name 过滤 + input 子串匹配）
+  pair        --contains SUB [--name NAME] [--project P] [--days N | --from ISO --to ISO]
+              [--out F]                   运行耗时配对：按子串命中观测，按 traceId 聚合出每轮
+                                          运行根单元的 start/end/耗时/level（与调用方超时阈值
+                                          比大小定性；口径见 references 第 3 节「运行耗时配对」）
 
 项目凭据读 ~/.langfuse/credentials.json（aix-py=PROD 共享链默认；ai-audit=TS 审核链）。
 """
@@ -191,6 +195,71 @@ def cmd_scan(args) -> int:
     return 0
 
 
+def cmd_pair(args) -> int:
+    """运行耗时配对：命中子串的观测按 traceId 聚合，输出每轮运行的 start/end/耗时。"""
+    cred = load_credentials(args.project)
+    auth = base64.b64encode(f"{cred['public_key']}:{cred['secret_key']}".encode()).decode()
+    from_ts, to_ts = _time_window(args)
+    # metadata 必带：部分节点（如 LangGraph 子节点）的关联标识只落在 metadata，
+    # 少请求 metadata 会漏配早期节点导致耗时偏短（FB-144285 验证期踩坑）
+    params = {"fields": "core,basic,io,metadata", "fromStartTime": from_ts, "toStartTime": to_ts}
+    if args.name:
+        params["name"] = args.name
+
+    def _ts(s):
+        return datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
+
+    runs: dict[str, dict] = {}
+    scanned = 0
+    for batch, _ in _iter_pages(cred["host"], auth, params, args.limit):
+        scanned += len(batch)
+        for obs in batch:
+            blob = json.dumps({"i": obs.get("input"), "m": obs.get("metadata")},
+                              ensure_ascii=False, default=str) \
+                if not isinstance(obs.get("input"), str) else str(obs.get("input"))
+            if args.contains and not any(t and t in blob for t in args.contains):
+                continue
+            tid = obs.get("traceId") or "?"
+            start, end = _ts(obs.get("startTime")), _ts(obs.get("endTime"))
+            if not start:
+                continue
+            run = runs.setdefault(tid, {"traceId": tid, "start": start, "end": start,
+                                        "level": obs.get("level") or "DEFAULT",
+                                        "statusMessage": obs.get("statusMessage") or "",
+                                        "nodes": 0})
+            run["nodes"] += 1
+            # API 按 startTime 降序返回，必须显式取 min/max（setdefault 首条是最晚节点）
+            if start < run["start"]:
+                run["start"] = start
+            if end and end > run["end"]:
+                run["end"] = end
+                run["level"] = obs.get("level") or run["level"]
+                run["statusMessage"] = obs.get("statusMessage") or run["statusMessage"]
+
+    rows = sorted(runs.values(), key=lambda r: r["start"])
+    doc = {"query": {"contains": args.contains, "name": args.name, "project": args.project,
+                     "time_window": {"from": from_ts, "to": to_ts}},
+           "scanned_count": scanned, "run_count": len(rows),
+           "runs": [{"traceId": r["traceId"], "start": r["start"].isoformat(),
+                     "end": r["end"].isoformat(),
+                     "duration_seconds": int((r["end"] - r["start"]).total_seconds()),
+                     "level": r["level"], "statusMessage": r["statusMessage"][:200],
+                     "nodes": r["nodes"]} for r in rows]}
+    if args.out:
+        os.makedirs(os.path.dirname(os.path.abspath(args.out)) or ".", exist_ok=True)
+        with open(args.out, "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1)
+    print(f"扫描 {scanned} 条观测，配出 {len(rows)} 轮运行：")
+    for r in rows:
+        dur = int((r["end"] - r["start"]).total_seconds())
+        print(f"  {r['start'].astimezone().isoformat(timespec='seconds')}  "
+              f"{dur:>6}s  [{r['level']}]  {r['statusMessage'][:60]}  "
+              f"trace={r['traceId'][:12]} nodes={r['nodes']}")
+    print("比对口径：成功轮耗时全部 ≥ 调用方超时阈值 ⇒ 结构性错配（调阈值/切异步）；"
+          "横跨阈值两侧 ⇒ 偶发慢。0 轮 = 换 --contains 关键字或扩时间窗。")
+    return 0 if rows else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -221,6 +290,18 @@ def main(argv: list[str] | None = None) -> int:
     ps.add_argument("--max-hits", type=int, default=50)
     ps.add_argument("--out")
     ps.set_defaults(func=cmd_scan)
+
+    pp = sub.add_parser("pair", help="运行耗时配对（每轮 start/end/耗时，与超时阈值比大小）")
+    pp.add_argument("--contains", nargs="*", required=True,
+                    help="input/metadata 需包含的子串（系统内部标识，非对外编号）")
+    pp.add_argument("--name", help="可选：只统计指定运行根单元名（不传则按 traceId 聚合全部命中观测）")
+    pp.add_argument("--project", default="aix-py")
+    pp.add_argument("--days", type=int, default=7)
+    pp.add_argument("--from", dest="from_ts")
+    pp.add_argument("--to", dest="to_ts")
+    pp.add_argument("--limit", type=int, default=1000)
+    pp.add_argument("--out")
+    pp.set_defaults(func=cmd_pair)
 
     args = p.parse_args(argv)
     return args.func(args)

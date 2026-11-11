@@ -226,6 +226,17 @@ userid=your_user_id
 → 使用 `ListProjectMembersV3`
 ```
 
+### 排查工单（bug 分析入口三件套）
+```
+用户：查 TB 工单 FB-xxx / 分析这个 bug
+→ ① `QueryTaskV3`（shortIds 直查 FB-xxx）拿详情与自定义字段
+→ ② `ListTaskActivitiesV3` 拉全部动态/评论——历史排查结论、ID 映射关系
+   （对外编号↔系统内部标识）、配置参数（超时/白名单）常已在评论里，
+   漏读会走错链路重推根因
+→ ③ 报错类工单 `RenderTaskRtfV3`（rtfFields: "<taskId>:note"）渲染 note 富文本，
+   还原截图 OSS 签名 URL 下载（URL 含 HTML 实体转义，需整体还原 &amp; → &）
+```
+
 ---
 
 ## ⚠️ 错误处理

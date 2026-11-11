@@ -6,12 +6,27 @@
 
 ## 1. 实例与项目矩阵
 
+**实例（2026-11-10 起）**：新实例 `https://langfuse.maycur.com`（用户更新凭证，PROD 流量迁入）与旧实例
+`https://langfuse-uat.maycur.com` 并行。**双实例并行期查历史工单按时间窗双查**——实证：同一租户
+11-03 的审核 trace 在旧实例、11-05 起在新实例。两实例均为 v4.33 events_only，端点可用性相同（第 2 节）。
+
+### 旧实例 langfuse-uat.maycur.com（项目名与 pk 前缀）
+
 | 项目 | pk 前缀 | 对应链路 | 说明 |
 |------|---------|----------|------|
 | `aix-py` | `pk-lf-9b265621` | PROD 共享 AI 链（自定义校验链，Python） | `credentials_cli env langfuse` 默认导出的就是它 |
 | `ai-audit` | `pk-lf-37114698` | TS 审核专家链（maycur-ai-audit monorepo） | 审核执行问题专项用 |
 
-- 实例：`https://langfuse-uat.maycur.com` —— **名字带 uat，但共享云 PROD 也写这里**，勿按名字臆断环境。
+- 名字带 uat，但共享云 PROD 也写这里，勿按名字臆断环境。2026-11-10 凭证轮换后旧 key 仍有效（FB-144285 实测），随迁移推进可能被吊销——401 时不要反复重试，转新实例。
+- ⚠️ **2026-11-10 15:3x 实测：旧实例 v2 observations 恒截断 10 行且无 meta.cursor**（含 traceId 级查询；当天上午同窗口还能正常分页拉 1.7 万条，疑为迁移期降级）——旧实例当前**仅剩小窗口粗查价值**（≤10 行），深度取数（scan/配对/按 traceId 全量）一律转新实例；旧实例独有的历史 trace 若需全量，等实例侧恢复或平台侧导出。用前先快速探测（limit=1000 看是否仍截断），恢复后撤下本条。
+
+### 新实例 langfuse.maycur.com（项目名与 pk 前缀）
+
+| 项目 | pk 前缀 | 对应链路 | 说明 |
+|------|---------|----------|------|
+| `aix-py` | `pk-lf-af26f0f6` | 同旧实例 aix-py | 2026-11-10 用户更新 |
+| `ai-audit` | `pk-lf-db966b6e` | 同旧实例 ai-audit | 2026-11-10 用户更新 |
+
 - 凭据文件：`~/.langfuse/credentials.json`，结构 `{"projects": {"<项目名>": {host, public_key, secret_key}}}`。
   项目级取数**一律读它**；`credentials_cli.py env langfuse` 只有单组 `LANGFUSE_*`（= aix-py），
   拿它查 ai-audit 会静默零命中——这是已知坑，不是权限问题。
@@ -52,6 +67,15 @@ Authorization: Basic base64(pk:sk)
 - 图片 `@@@langfuseMedia:...@@@` 占位符 = 摄入时抽成 media 资产；「加载失败」多为实例媒体
   未落 blob（实例侧问题），对模型无影响，回看原始文件走业务 OSS URL。
 
+### 运行耗时配对（与调用方超时阈值比大小定性）
+
+- 按内部标识扫 observations（fields=core,basic,io,metadata，client 侧过滤 blob），取**运行根单元**
+  （每轮执行的顶层节点，如工作流根节点）的 `startTime`/`endTime` 配对出每轮耗时、level、statusMessage。
+- 与调用方超时阈值比大小：成功轮耗时**全部 ≥ 阈值** ⇒ 结构性错配（重试无意义，调阈值/改异步）；
+  耗时分布横跨阈值两侧 ⇒ 偶发慢（看触发条件）。`langfuse_api.py pair` 子命令可一键输出该表。
+- 双侧时间轴对齐：调用方日志记录的「第 N 次尝试」时刻多为**失败时刻 = 真实发送时刻 + 超时阈值**；
+  「失败时刻 − 阈值」与对侧根单元 startTime 秒级对齐即可逐轮配对（FB-144285 实证 5/5 对齐）。
+
 ## 4. traceId 三体系（勿混用）
 
 | 体系 | 形态 | 用途 |
@@ -72,7 +96,8 @@ Authorization: Basic base64(pk:sk)
    在共享 PROD aix-py**——SLS `maycur-ai/ai-prod` 有全量日志（entCode/traceId 可检索），
    **不要**因"独立版"跳过共享面查询。「独立版三路全死路」的旧结论已被证伪
    （FB-142688 零命中的真实成因是 v4 封端点 + 检索键不对）。
-5. Langfuse 零命中的排查顺序：pk 前缀是否用对项目（第 1 节坑）→ 时间窗 → name 过滤 →
+5. Langfuse 零命中的排查顺序：**先做 0 命中三步验证（键空间验证 → 换键 → 对照实验，见
+   SKILL.md「检索键纪律」节）** → pk 前缀是否用对项目（第 1 节坑）→ 时间窗 → name 过滤 →
    all-node 兜底 → 回 SLS ai-prod 找 `br.traceId` / 报错堆栈自带的 traceId。
 
 ## 6. 可执行脚本索引
@@ -90,3 +115,8 @@ Authorization: Basic base64(pk:sk)
 - 2026-09：langfuse-cli --api-version 3.150.0 方案废弃（实例升 v4.33 后全 404）。
 - 2026-10-16：实测 v2 分页为 `meta.cursor` 续页、`page` 参数无效；`fields=io` 必带。
 - 2026-10-23：本文件建立为单一事实源（此前分散在 3 个 skill 且已出现 nextPage/cursor 两种口径）。
+- 2026-11-10：新实例 `langfuse.maycur.com` 上线（新凭证，PROD 流量自 11-05 前后迁入，与旧实例并行，
+  历史工单按时间窗双查）；第 3 节新增「运行耗时配对」技法；第 5 节降级顺序前插 0 命中三步验证。
+- 2026-11-10（同日晚些）：旧实例 v2 observations 恒截断 10 行无 cursor（traceId 级同样，见第 1 节），
+  深度取数转新实例；`langfuse_api.py` 新增 `pair` 子命令（运行耗时配对）、`sls_query.py query`
+  支持 `--from/--to` 绝对时间窗。

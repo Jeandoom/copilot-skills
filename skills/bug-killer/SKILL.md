@@ -30,7 +30,10 @@ description: Bug 全链路分析套件（薄编排器）— 入口先做模式�
     │
     ③ 按序调度（每步用 Skill 工具，检查产物文件存在再进下一步）：
        1. maycur-ai-bug-clue-analyzer   → clue/clue.md
+          （传入约定：TB 工单必拉 ListTaskActivitiesV3 评论/动态——历史排查结论与
+           ID 映射常在评论里，漏读会走错链路）
        2. maycur-ai-log-analyzer        → logs/{sls-logs.json, langfuse-trace.json}
+          （log-analyzer 自行判验证模式/全量模式，编排器不替它决策）
        3. maycur-ai-code-analyzer       → code/code-analysis.md
        4. maycur-ai-root-cause-analyzer → root-cause/root-cause.md
     │
@@ -141,8 +144,12 @@ bugs/bug-{yyyyMMdd}-{slug}/
 ### 解决方案
 （引用 root-cause.md 的分级解决方案）
 
+### 修正记录（如根因曾被后续证据推翻）
+（保留修正过程：误判原因 + 新证据 + 教训；无则省略本节）
+
 ## 原始物料
 - [clue/clue.md](../clue/clue.md)
+- [clue/tb_activities.json](../clue/tb_activities.json)（TB 评论/动态原文，存在时）
 - [logs/langfuse-trace.json](../logs/langfuse-trace.json)
 - [logs/sls-logs.json](../logs/sls-logs.json)
 - [code/code-analysis.md](../code/code-analysis.md)

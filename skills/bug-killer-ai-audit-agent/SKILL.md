@@ -11,7 +11,7 @@ description: ai-audit（maycur-ai-audit）审核 agent 执行问题专项分析 
 
 | 事项 | 事实 |
 |------|------|
-| Langfuse 取数口径 | **权威见 `maycur-ai-log-analyzer/references/langfuse-access.md`**（同库部署）。速查：实例 `https://langfuse-uat.maycur.com`（v4.33 events_only，v1/langfuse-cli 全 404）；唯一取数路径 `GET /api/public/v2/observations?traceId=...&fields=core,basic,io,usage,metadata`（`fields=io` 必带）；分页 `meta.cursor` 续页（**page 参数无效**，10-16 实测） |
+| Langfuse 取数口径 | **权威见 `maycur-ai-log-analyzer/references/langfuse-access.md`**（同库部署；实例与项目矩阵、双实例并行期双查规则以该文件第 1 节为准）。速查：v4.33 events_only，v1/langfuse-cli 全 404；唯一取数路径 `GET /api/public/v2/observations?traceId=...&fields=core,basic,io,usage,metadata`（`fields=io` 必带）；分页 `meta.cursor` 续页（**page 参数无效**，10-16 实测） |
 | 凭据 | `~/.langfuse/credentials.json` 的 `projects/ai-audit`（pk 前缀 `pk-lf-37114698`）。⚠️ `credentials_cli.py env langfuse` 默认导出的是 **aix-py**（pk-lf-9b265621），别用错项目 |
 | model 字段 | v2 observations **不返回 model**（modelId 恒 null）；确认模型名看 metadata 的 `ls_model_name`，或 v2 metrics 的 `providedModelName` 维度 |
 | SLS | **ai-audit TS 链无日志**（maycur-ai 各 logstore 均无），不要为 TS 链查 SLS。但 **aix-py 链的 PROD 日志在 `maycur-ai/ai-prod`**（`aix-python/app.log` + `ai-dispatcher`，按单据号直查可得 entCode/customRuleCodes/节点事件/`br.traceId`，2026-10-16 验证）——共享云单据先查它判断走的哪条链 |
@@ -79,6 +79,9 @@ adapter-data-cleaning-agent（根 SPAN，清洗）
 | 7 | **清洗丢字段** | A 层原始单据有值，分块/字段选择样本中消失 | 对比「数据清洗前原始单据 JSON」与「分块 #i」的样本列表；查 adapter 清洗规则 |
 | 8 | **模型不可见** | 想确认某 GENERATION 用的模型 | v2 API 无 model 字段：看 metadata `ls_model_name`/`@langchain/*` 版本判服务，或 v2 metrics `providedModelName` |
 | 9 | **图片 chip 显示 JPEG/PNG + Failed to load media**（2026-09-20 案例） | 多模态解析节点 GENERATION input 的 `image_url.url` 只显示 MIME 徽标 | **非链路 bug**：业务侧发的是 base64 data URI（multimodal-provider.ts `downloadImageAsDataUrl`），Langfuse 摄入抽成 media 资产、原位置只留 `@@@langfuseMedia:...@@@` 占位符；「加载失败」= 实例媒体未落 blob（`GET /api/public/media/{id}` 404 `Media not yet uploaded`，2026-09-20 trace 12/12 全中，实例侧 LANGFUSE_S3_MEDIA_* 待修）。对模型无影响，回看图片走 OSS URL |
+| 10 | **AIR 解析缓存污染**（2026-09-20 沉淀） | 解析内容与单据实物牛头不对马嘴 | 先下载签名 URL 核对实物；不符即 AIR `/parsing/sync` 按 OSS key 的缓存被污染，非审核链问题 |
+| 11 | **对外编号直查技术系统日志恒 0 = 键空间错误**（2026-11-10 FB-144285 案例） | 工单业务单号（对外编号）在 AI 侧日志/trace 全窗 0 命中，误判为「任务从未进入 AI 平台」 | 先做键空间验证：对外编号经映射转系统内部标识再查；配合对照实验（同类正常单可查到=键错）。详见 log-analyzer「检索键纪律」 |
+| 12 | **调用方同步超时 < 被调方最短处理耗时 = 结构性错配**（2026-11-10 FB-144285 案例） | 重试全灭、每次 costTime 咬死超时阈值、对侧（trace）存在完整成功的运行但晚于调用方放弃时刻 | 与「平台宕机/偶发慢」区分：按运行根单元配对耗时与阈值比大小（references 第 3 节「运行耗时配对」）；错配的解法是调阈值/切异步，不是查「为什么慢」 |
 
 ## 代码地图（按层查实现）
 
@@ -113,7 +116,7 @@ adapter-data-cleaning-agent（根 SPAN，清洗）
 
 ## 边界
 
-- 只分析 ai-audit 项目的审核执行链；其它项目（如 aix-py 的 `app/graphs/ai_audit`，Python 旧实现）不适用本 skill 的节点链知识
+- 只分析 ai-audit 项目的审核执行链；**接入前先做执行变体分流判定**（见 code-analyzer SKILL.md「执行变体分流」）——确认故障属于本链再进入，其它链（如同步 BLOCKING 走 aix-py Python 链的调用）不适用本 skill 的节点链知识，转对应链路的排查路径
 - 不改代码、不提交 MR（用户说"修复"时交回 bug-killer 修复链路）
 - 不维护全局状态；单次调用 = 单个 trace 的完整分析
 - 误判模式库是"已见过的坑"，匹配不上时仍按分层检查清单从 A 层走，不强行套模式

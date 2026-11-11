@@ -70,6 +70,8 @@ codegraph 常用 query：
 
 **核心动作**：异常关键字 + 堆栈/trace → 反推源码位置 → 用 codegraph/grep 验证。
 
+**证据盲区标注**：报错文案/关键字在本地全部相关仓库 grep 无命中时，在 code-analysis.md 显式标注「文案产生方仓库不在本地，属证据盲区」——只写可溯源的推断，不得硬分析归属。
+
 ## 执行流程
 
 1. 接收 `{bug_dir}` 或独立模式用户输入
@@ -78,14 +80,15 @@ codegraph 常用 query：
    - 都不存在 → 独立模式（AskUserQuestion 收集项目名/环境/异常描述）
    - 部分存在 → 用已有物料 + AskUserQuestion 补齐缺失项
 3. 读 clue.md + logs/*.json（或用户输入）提取项目列表 + 异常线索
-4. 对每个项目：
+4. **执行变体分流判定**（选拉哪些仓库之前）：同一产品功能常有多条执行链（同步/异步、模式开关、租户级路由），各链的仓库、入口 API、观测面不同——选错链=全盘皆输。判定依据：clue.md「工单历史线索」（节点属性/调用模式）、调用方日志特征（同步超时报错 vs 卡死无响应）、报错文案归属。变体→链路的具体映射表放 references 或记忆（不入本 SKILL.md）；无法判定时双链并行排查或 AskUserQuestion
+5. 对每个项目：
    - opser `git-info` 拿真实分支
    - gitlaber `fetch/pull` 到 `repos/{project}/`
    - codegraph `init -i`（若可用且未索引）
-5. 用 codegraph（首选）/ Read+Grep（fallback）分析涉及代码
-6. 综合异常线索 + 代码结构 → 梳理数据流 → 定位疑似根因点
-7. 写 `code/code-analysis.md`
-8. 流程结束
+6. 用 codegraph（首选）/ Read+Grep（fallback）分析涉及代码
+7. 综合异常线索 + 代码结构 → 梳理数据流 → 定位疑似根因点
+8. 写 `code/code-analysis.md`
+9. 流程结束
 
 ## 物料产出 `code/code-analysis.md`
 

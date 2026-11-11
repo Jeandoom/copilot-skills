@@ -24,6 +24,26 @@ description: 日志分析（AI 平台）。消费 bug-clue 的 clue.md，按线�
 - `maycur-audit*` MCP（audit_list_tasks 等）token 按租户隔离（只见内部测试租户），**不能**用作客户单据的排查入口——仍然成立。
 - Langfuse 明细：v1 端点与 langfuse-cli 被 events_only 封禁，但**裸 REST `/api/public/v2/observations?traceId=` 幸存**（见路径 A ①，CLI 被封 ≠ REST v2 被封，必须分开实测）。
 
+## 检索键纪律与 0 命中处理（先于一切查询）
+
+**键形态分类**——检索前先判定手上的键属于哪一类：
+- `对外业务编号`（工单/前端展示的业务单号）：**不得直接**作为技术系统日志检索键——先映射为系统内部标识再查（映射来源：clue.md「工单历史线索」节 / 调用方日志 / 对侧 trace 内业务数据）
+- `系统内部标识`（formDataCode 类内部编码）：可直接查 SLS / Langfuse
+- `运行标识`（traceId / 调度 taskId）：traceId 走路径 A；调度 taskId 通常只关联调用方侧日志
+
+**0 命中三步验证**——任何键查 0 命中时，先走这三步再做降级/下结论：
+1. **键空间验证**：该键属于目标日志系统的键空间吗（按上面形态分类核对）——「0 命中」最常见成因是键错，不是没发生（FB-144285：对外单号直查 AI 侧恒 0，实际执行了 5 轮）
+2. **换键重试**：换内部标识 / entCode / 异常关键字英文特征串
+3. **对照实验**：查一张同租户同单型的**正常样本**——对照也 0 命中 ⇒ 键或可见性问题，**禁止**对该单下「未发生/未到达」结论
+
+**触顶即切片**：返回条数 = `--line` 上限时，分布不可信（只代表窗口一端），按时间切片重查或换更独特关键字。
+
+## 验证模式（历史结论已存在时，判定在本 skill 内部）
+
+- **触发条件（从严）**：clue.md「工单历史线索」节含历史排查结论**且自带可复核证据引用**（日志原文 / traceId / 耗时数字 / SQL）
+- **动作**：不重跑全量查询；拉**对侧观测面**证据独立复算（如调用方超时结论 → 对侧 trace 配对每轮耗时），并至少复核历史结论的**一个量化预测**；产出照常走 collect_logs.py，raw_data 注明「验证模式」
+- **复核不通过 / 证据引用缺失 ⇒ 退回全量模式**——验证不是背书（防锚定偏差）
+
 ## 查询单一路径
 
 ### 路径 A：clue.md 有 traceId（或需 LLM 调用链）
@@ -115,8 +135,7 @@ description: 日志分析（AI 平台）。消费 bug-clue 的 clue.md，按线�
 | Langfuse 每节点 trace | LangGraph 节点可碎片化 | 用 v2 observations?traceId= 聚合视图看整树 |
 
 **查询语法坑**：
-- 绝对时间窗：`sls_query.py --range` 只支持相对（today/48h/H-H），历史工单直调
-  `aliyun sls get-logs-v2 --project maycur-ai --logstore ai-prod --from <epoch> --to <epoch> --query "<短语>" --line N`
+- 绝对时间窗：`sls_query.py query --from "2026-11-03 09:00" --to "2026-11-03 10:30"`（历史工单首选；`--range` 只支持相对 today/NNh/H-H）`
 - 返回结构是 `{"data":[...]}` 非裸数组；`--line` 封顶（默认 100），宽窗+高频关键字必截断——收窄窗口或换更独特关键字
 - Java 侧 SSE 消费 DEBUG 行（WebClientConfig/httpcore READ）是噪音：加 `and "aix-python"` 或按 `__tag__:__path__` 甄别
 
@@ -131,7 +150,7 @@ Claude 读 clue.md 的 `环境` 字段 → 调 slser skill 列项目/logstore（
 
 AI 链路已知映射（动态发现的前提下的捷径，2026-10-16 验证）：
 - **PROD AI 审核链**：project=`maycur-ai`，logstore=`ai-prod`（aix-python + ai-dispatcher 日志都在这里；**独立版租户同样全量在册**，见前置 gate）
-- 共享 Langfuse：`langfuse-uat.maycur.com` 实例的 `aix-py` / `ai-audit` 项目（凭据 `~/.langfuse/credentials.json`；明细只走 v2 observations，见路径 A ①）
+- 共享 Langfuse：实例与项目矩阵的**唯一权威**见 `references/langfuse-access.md` 第 1 节（凭据 `~/.langfuse/credentials.json`；明细只走 v2 observations，见路径 A ①）
 - 已知死路：ai-audit **TS 链**在 maycur-ai 各 logstore 均无日志（SLS 只有 aix-py 链）
 
 ## collect_logs.py 调用
@@ -162,11 +181,12 @@ python <skill-dir>/scripts/collect_logs.py \
 1. 探测 `{bug_dir}/clue/clue.md`：
    - 存在 → 编排模式
    - 不存在 → 独立模式（AskUserQuestion 收集 traceId/entCode/环境/时间窗/异常关键字）
-2. 从 clue.md（或用户输入）获取 query_conditions
-3. 判断路径：traceId 非空 → 路径 A；traceId 为空 → 路径 B
-4. 执行查询（调度 langfuse + slser，结果存临时文件）
-5. 调 collect_logs.py 组装物料
-6. 物料生成完毕，流程结束
+2. 编排模式下先看 clue.md「工单历史线索」节：自带可复核证据 → 考虑**验证模式**（见上节）；同时提取 ID 映射关系供检索键归一
+3. 检索键纪律判定：对每个检索键做键形态分类（对外编号先映射为内部标识）
+4. 判断路径：traceId 非空 → 路径 A；traceId 为空 → 路径 B
+5. 执行查询（调度 langfuse + slser，结果存临时文件；0 命中走三步验证）
+6. 调 collect_logs.py 组装物料
+7. 物料生成完毕，流程结束
 
 ## 物料产出
 

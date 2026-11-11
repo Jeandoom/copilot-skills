@@ -57,6 +57,22 @@ def render_clue_md(data: dict, time_window: tuple[str, str]) -> str:
         log_note = "无 traceId，按主关键字查 sls + langfuse"
         missing = "traceId 待 log-analyzer 从 trace 提取（可选）"
 
+    # 工单历史线索（通用类别：历史结论/ID映射/配置参数/关联标识）
+    history = data.get("history_clues") or []
+    if history:
+        hist_lines = "\n".join(f"- {h}" for h in history)
+        hist_section = f"""## 工单历史线索（下游必读，禁止重复排查已定事实）
+{hist_lines}
+
+- 原始动态/评论: {"tb_activities.json（同目录）" if data.get("_activities_saved") else "未保存原文"}
+"""
+    elif src == "tb":
+        hist_section = """## 工单历史线索
+- （未提取：补跑 ListTaskActivitiesV3 后由调用方追加 history_clues）
+"""
+    else:
+        hist_section = ""
+
     return f"""# Bug 线索：{data.get('summary') or data.get('bug_id', '')}
 
 ## 元信息
@@ -83,7 +99,7 @@ def render_clue_md(data: dict, time_window: tuple[str, str]) -> str:
 - 路径: 查日志（sls + langfuse）
 - 主关键字: {kw_line}
 - 备注: {log_note}
-
+{hist_section}
 ## 缺失信息
 {missing}
 """
@@ -140,6 +156,8 @@ def main(argv: list[str] | None = None) -> int:
 
     p = argparse.ArgumentParser(description="bug-clue 收集：校验+时间窗+产出")
     p.add_argument("--input", required=True, help="payload JSON 文件路径（或 - 读 stdin）")
+    p.add_argument("--activities-file", default=None,
+                   help="（可选）工单动态/评论原始 JSON；提供则复制为 <output_dir>/tb_activities.json")
     args = p.parse_args(argv)
 
     if args.input == "-":
@@ -171,6 +189,16 @@ def main(argv: list[str] | None = None) -> int:
 
     out_dir = Path(payload["output_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    if args.activities_file:
+        try:
+            activities = json.loads(Path(args.activities_file).read_text(encoding="utf-8"))
+            (out_dir / "tb_activities.json").write_text(
+                json.dumps(activities, ensure_ascii=False, indent=1), encoding="utf-8")
+            payload["_activities_saved"] = True
+        except (OSError, json.JSONDecodeError) as e:
+            print(f"⚠️ activities-file 读取失败（忽略，不阻断）: {e}", file=sys.stderr)
+
     (out_dir / "clue.md").write_text(render_clue_md(payload, tw), encoding="utf-8")
 
     if source == "tb" and payload.get("tb_id") and payload.get("tb_raw"):
