@@ -10,6 +10,8 @@ copilot-skills/
 │   ├── bug-killer/    # Bug 全链路分析套件(含 bug-analyzer/bug-fix/context-manager)
 │   ├── jenkinser/     # Jenkins 自动部署
 │   ├── opser/         # Ops 平台部署信息查询
+│   ├── spec-first/    # 规格先行门禁(技术验证→SPEC→批准→实现→评审)
+│   ├── code-review/   # commit 前独立评审门禁(含 code-reviewer 子代理定义)
 │   └── skills-push/   # Skill 远程部署工具
 ├── scripts/install.py # 多 Agent 安装器
 └── docs/superpowers/  # 设计文档与实现计划
@@ -56,6 +58,10 @@ python <克隆目录>/skills/<name>/scripts/setup.py
 | jenkinser | Jenkins 自动部署 | 部署、deploy、jenkins、构建、发布 | 已就绪 |
 | opser | Ops 平台部署信息查询 | ops、部署信息、哪个分支、环境 | 已就绪 |
 | skills-push | Skill 远程部署 | 推送 skill、部署 skill、push skill | 已就绪 |
+| spec-first | 非琐碎任务规格先行门禁：技术验证先行→访谈写 SPEC-\<slug\>.md→批准后实现→对照规格评审归档 | /spec、先出方案、写个规格/设计、这个任务比较大，走规格流程 | 已就绪 |
+| code-review | commit 前独立评审门禁：派只读 code-reviewer 子代理评审 diff，PASS/BLOCK 决定能否提交 | /review、评审一下改动、审查 diff、检查完再提交 | 已就绪 |
+
+> code-review 附带 `agents/code-reviewer.md` 子代理定义，zcode 环境放到 `~/.zcode/agents/`，Claude Code 放到 `~/.claude/agents/`；会话未加载该 agent 类型时，按 SKILL.md 降级为 general-purpose 子代理评审。
 
 ## 开发者
 
