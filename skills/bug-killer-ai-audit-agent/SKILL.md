@@ -126,3 +126,10 @@ adapter-data-cleaning-agent（根 SPAN，清洗）
 - 不改代码、不提交 MR（用户说"修复"时交回 bug-killer 修复链路）
 - 不维护全局状态；单次调用 = 单个 trace 的完整分析
 - 误判模式库是"已见过的坑"，匹配不上时仍按分层检查清单从 A 层走，不强行套模式
+
+## 平台适配注记（donger 沙箱运行时；与上文冲突处以本节为准）
+
+1. **凭据**：donger 平台沙箱无 `~/.langfuse/credentials.json`。平台凭证 `langfuse-ai-audit`（ai-audit 项目，判别标识 pk 前缀 `pk-lf-37114698`）与 `langfuse-aix-py`（aix-py 项目）以环境变量注入沙箱（变量名以实际注入为准，形如 `*PUBLIC_KEY*`/`*SECRET_KEY*`，host 优先取凭证携带值）。首次使用时用 `langfuser-data-analyzer/scripts/langfuse_client.py creds-set` 把值落盘到 `~/.langfuse/credentials.json`，落盘后 `fetch_trace.py` 与 `langfuse_client.py` 两脚本通用；沙箱 home 不持久则每会话首用重复落盘。密钥不回显、不落仓。
+2. **代码仓库**：无 `E:\` 本地克隆。运行环境已绑定平台仓 `maycur-ai-audit`（jihulab，工作区内）或可用 gitlaber 按需查码；`git grep <词> origin/main` 口径不变。
+3. **权威参考文件**：`maycur-ai-log-analyzer/references/langfuse-access.md` 若不在工作区可直接读取，以「环境事实」表速查行 + 本注记为准执行，不阻塞。
+4. **产物路径**：`<工作目录>` 一律用当前会话工作区相对路径。
